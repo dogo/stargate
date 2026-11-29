@@ -9,24 +9,40 @@ from unittest.mock import patch
 import yaml
 
 from stargate.doctor import available_agent_clis
+from stargate.wizard import load_vendors
 from tests.harness import doctor, fake_bin, make_repo, write_config
+
+
+def test_retired_gemini_cli_is_not_detected_or_offered_by_the_wizard(root: Path) -> None:
+    with patch.dict(os.environ, {"PATH": fake_bin(root, "gemini")}):
+        assert available_agent_clis(set()) == []
+    assert "gemini" not in {vendor.name for vendor in load_vendors(
+        Path(__file__).resolve().parents[1] / "stargate"
+    )}
+
+
+def test_antigravity_wrapper_counts_as_using_its_underlying_cli(root: Path) -> None:
+    with patch.dict(os.environ, {"PATH": fake_bin(root, "agy", "antigravity-stargate")}):
+        found = available_agent_clis(set())
+        assert [name for name, _, _ in found] == ["agy"], found
+        assert available_agent_clis({"antigravity-stargate"}) == []
 
 
 def test_installed_agent_cli_is_reported_when_the_config_ignores_it(root: Path) -> None:
     # The machine running stargate need not have the vendors the packaged
     # config names. Naming what IS there is what turns "MISSING claude" from a
     # dead end into a config the user can write.
-    with patch.dict(os.environ, {"PATH": fake_bin(root, "gemini", "cursor-agent")}):
+    with patch.dict(os.environ, {"PATH": fake_bin(root, "agy", "cursor-agent")}):
         found = available_agent_clis({"git", "claude", "codex"})
-    assert [name for name, _, _ in found] == ["cursor-agent", "gemini"], found
+    assert [name for name, _, _ in found] == ["agy", "cursor-agent"], found
 
 
 def test_configured_cli_is_not_offered_as_an_alternative(root: Path) -> None:
     # Listing an agent the config already drives would read as a suggestion to
     # change something that is already working.
-    with patch.dict(os.environ, {"PATH": fake_bin(root, "codex", "gemini")}):
+    with patch.dict(os.environ, {"PATH": fake_bin(root, "codex", "agy")}):
         found = available_agent_clis({"git", "codex"})
-    assert [name for name, _, _ in found] == ["gemini"], found
+    assert [name for name, _, _ in found] == ["agy"], found
 
 
 def test_a_cli_configured_by_absolute_path_is_not_offered_as_an_alternative(
@@ -35,9 +51,9 @@ def test_a_cli_configured_by_absolute_path_is_not_offered_as_an_alternative(
     # An agent command is an argument list, and its first element may be a
     # path. Comparing it whole against the executable name reported the very
     # CLI the config drives as something the user could switch to.
-    bindir = fake_bin(root, "gemini")
+    bindir = fake_bin(root, "agy")
     with patch.dict(os.environ, {"PATH": bindir}):
-        found = available_agent_clis({"git", f"{bindir}/gemini"})
+        found = available_agent_clis({"git", f"{bindir}/agy"})
     assert found == [], found
 
 
@@ -72,14 +88,14 @@ def test_the_opencode_wrapper_does_not_offer_its_underlying_cli_as_an_unused_alt
 def test_a_configured_path_that_does_not_exist_still_points_at_the_cli_on_path(
     root: Path,
 ) -> None:
-    # `MISSING /opt/gemini/bin/gemini` with a working `gemini` one directory
+    # `MISSING /opt/agy/bin/agy` with a working `agy` one directory
     # away is exactly the dead end this report exists to end; the basename
     # match must not hide an alternative for a binary that is not there.
-    bindir = fake_bin(root, "gemini")
+    bindir = fake_bin(root, "agy")
     with patch.dict(os.environ, {"PATH": bindir}):
-        found = available_agent_clis({"git", "/opt/gemini/bin/gemini"})
+        found = available_agent_clis({"git", "/opt/agy/bin/agy"})
     assert [(name, path) for name, path, _ in found] == [
-        ("gemini", f"{bindir}/gemini")
+        ("agy", f"{bindir}/agy")
     ], found
 
 
@@ -90,13 +106,13 @@ def test_doctor_reports_the_unused_clis_below_the_binary_report(root: Path) -> N
     repo = make_repo(root)
     config = root / "agents.yaml"
     write_config(config, 'echo "VERDICT: APPROVED"', test_command="true")
-    bindir = fake_bin(root, "gemini")
+    bindir = fake_bin(root, "agy")
     proc = doctor(repo, config, env={"PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}"})
 
     assert proc.returncode == 0, proc.stdout + proc.stderr
     header = "Other agent CLIs on PATH, not used by this config:"
     assert header in proc.stdout, proc.stdout
-    assert f"gemini       {bindir}/gemini  -- Gemini CLI" in proc.stdout, proc.stdout
+    assert f"agy          {bindir}/agy  -- Antigravity CLI" in proc.stdout, proc.stdout
     assert proc.stdout.index(header) > proc.stdout.rindex("FOUND    "), proc.stdout
 
 

@@ -181,7 +181,7 @@ What exists:
   does not make the run pay for a fresh review, as long as the worktree fingerprint matches.
 - `doctor` and `doctor --probe`, the latter making one real (billable) call per distinct
   agent, exercising the read or write capability that role actually depends on.
-- `examples/`: five vendors — Claude Code, Codex CLI, Kiro CLI, Gemini CLI and opencode —
+- `examples/`: five vendors — Claude Code, Codex CLI, Kiro CLI, opencode and Antigravity CLI —
   each verified with `--probe`,
   with the differences between them documented (who needs `{output}`, who reports usage,
   who needs a wrapper). Kiro and opencode require wrappers for different reasons:

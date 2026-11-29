@@ -260,7 +260,7 @@ def test_generated_config_loads_through_normal_layering_without_running_agents(r
 
 
 def test_unverified_clis_are_reported_but_cannot_be_selected(root: Path) -> None:
-    # Gemini is now verified; Cursor remains detection-only.
+    # Cursor remains detection-only.
     proc = stargate_tty(root, "init-config", config_home=root,
                         answers="cursor-agent\n0\n99\n\n\n\n\n",
                         env={"PATH": fake_bin(root, "codex", "cursor-agent")})
@@ -306,35 +306,6 @@ def test_interrupting_role_selection_preserves_existing_config_without_a_backup(
     assert not list(target.parent.glob("*.bak"))
 
 
-def test_gemini_is_offered_and_fills_every_role_when_only_its_cli_is_installed(root: Path) -> None:
-    # Installing the verified executable must make both capabilities reachable.
-    proc = stargate_tty(root, "init-config", config_home=root, answers="\n" * 4,
-                        env={"PATH": fake_bin(root, "gemini")})
-    assert proc.returncode == 0, proc.stdout
-    assert "gemini: Gemini CLI (examples/gemini)" in proc.stdout, proc.stdout
-    config = yaml.safe_load((root / "stargate/agents.yaml").read_text())
-    assert config["workflow"] == dict(architect="gemini_reader", developer="gemini_writer",
-                                      reviewer="gemini_reader", fixer="gemini_writer"), proc.stdout
-    # Plan mode cannot run tests, so it must not get a separate reviewer grant.
-    assert set(config["agents"]) == {"gemini_reader", "gemini_writer"}, proc.stdout
-    for name, mode in (("gemini_reader", "plan"), ("gemini_writer", "auto_edit")):
-        assert config["agents"][name]["command"] == [
-            "gemini", "--output-format", "text", "--approval-mode", mode,
-            "--skip-trust", "--prompt",
-        ], proc.stdout
-
-
-def test_gemini_is_not_offered_when_its_executable_is_absent(root: Path) -> None:
-    # A catalog entry alone must not offer a config whose first run would fail.
-    proc = stargate_tty(root, "init-config", config_home=root, answers="gemini\n\n\n\n\n",
-                        env={"PATH": fake_bin(root, "codex")})
-    assert proc.returncode == 0, proc.stdout
-    assert "gemini" not in proc.stdout, proc.stdout
-    assert "Choose a listed number" in proc.stdout, proc.stdout
-    config = yaml.safe_load((root / "stargate/agents.yaml").read_text())
-    assert set(config["workflow"].values()) == {"codex_reader", "codex_writer"}, proc.stdout
-
-
 def test_a_path_resolving_wrapper_without_its_cli_does_not_make_the_vendor_selectable(
     root: Path,
 ) -> None:
@@ -364,3 +335,26 @@ def test_a_wrapper_with_its_own_cli_lookup_stays_selectable_without_the_cli_on_p
     config = yaml.safe_load((root / "stargate/agents.yaml").read_text())
     assert config["workflow"] == dict(architect="kiro_reader", developer="kiro_writer",
                                       reviewer="kiro_reader", fixer="kiro_writer"), proc.stdout
+
+
+def test_antigravity_requires_its_adapter_and_fills_every_role_when_installed(root: Path) -> None:
+    proc = stargate_tty(root, "init-config", config_home=root, answers="\n" * 4,
+                        env={"PATH": fake_bin(root, "agy", "antigravity-stargate", "python3")})
+    assert proc.returncode == 0, proc.stdout
+    config = yaml.safe_load((root / "stargate/agents.yaml").read_text())
+    assert config["workflow"] == dict(
+        architect="antigravity_reader", developer="antigravity_writer",
+        reviewer="antigravity_reader", fixer="antigravity_writer",
+    ), proc.stdout
+    for name, mode in (("antigravity_reader", "read"), ("antigravity_writer", "write")):
+        assert config["agents"][name]["command"] == [
+            "antigravity-stargate", mode, "{output}",
+        ], proc.stdout
+
+
+def test_bare_antigravity_is_not_offered_without_its_json_adapter(root: Path) -> None:
+    proc = stargate_tty(root, "init-config", config_home=root, answers="",
+                        env={"PATH": fake_bin(root, "agy")})
+    assert proc.returncode == 0, proc.stdout
+    assert "MISSING antigravity-stargate" in proc.stdout, proc.stdout
+    assert "architect [" not in proc.stdout, proc.stdout

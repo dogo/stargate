@@ -1,0 +1,28 @@
+# Verified with agy 1.5.20; install the adjacent wrapper on PATH.
+version: 5
+agents:
+  antigravity_reader:
+    command:
+    - antigravity-stargate
+    - read
+    - '{output}'
+    probe: Read the file {probe_file} and reply with its contents, nothing else.
+    probe_expect: read
+    usage_pattern: '"total_tokens"\s*:\s*([\d,]+)'
+  antigravity_writer:
+    command:
+    - antigravity-stargate
+    - write
+    - '{output}'
+    probe: Create the file {probe_file} containing exactly OK, then reply OK.
+    probe_expect: write
+    usage_pattern: '"total_tokens"\s*:\s*([\d,]+)'
+workflow:
+  architect: antigravity_reader
+  developer: antigravity_writer
+  reviewer: antigravity_reader
+  fixer: antigravity_writer
+settings:
+  max_review_loops: 2
+  test_command: ''
+  test_command_detection: report

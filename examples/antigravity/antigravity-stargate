@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""Antigravity JSON adapter: deny reader edits and reject soft permission failures."""
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+mode, output, prompt = sys.argv[1:]
+Path(output).write_text('', encoding='utf-8')
+command = ['agy', '--output-format', 'json', '--mode', 'accept-edits']
+if mode == 'read':
+    settings = {'permissions': {
+        'deny': ['write_file(*)', 'mcp(*)'],
+        'allow': [
+            r'command(regex:^git --no-optional-locks status --short$)',
+            r'command(regex:^git diff --no-ext-diff --no-textconv [A-Za-z0-9_][A-Za-z0-9_./-]*$)',
+        ],
+    }}
+    command += ['--settings', json.dumps(settings)]
+    prompt = (
+        'Read-only role. Use native file/search tools for inspection. '
+        'The ONLY permitted terminal commands are: '
+        'git --no-optional-locks status --short; '
+        'git diff --no-ext-diff --no-textconv <base-ref> (use HEAD if no base is given). '
+        'Do not run other terminal commands or attempt edits. '
+        'Use the supplied test report. Do not create plan artifacts.\n\n' + prompt
+    )
+elif mode == 'write':
+    command += ['--dangerously-skip-permissions']
+else:
+    sys.exit('Expected read or write')
+
+# Keep the child in Stargate's process group so its timeout kills both processes.
+proc = subprocess.run([*command, '--print', prompt], text=True, stdout=subprocess.PIPE)
+sys.stdout.write(proc.stdout)
+if proc.returncode:
+    sys.exit(proc.returncode)
+try:
+    result = json.loads(proc.stdout)
+    if not isinstance(result, dict):
+        raise ValueError('expected a JSON result object')
+    if result.get('status') != 'SUCCESS' or result.get('denied_actions'):
+        raise ValueError('unsuccessful result or denied tool permissions')
+    response = result.get('response')
+    if not isinstance(response, str) or not response.strip():
+        raise ValueError('missing final response')
+except ValueError as error:
+    sys.exit(f'Antigravity failed: {error}')
+Path(output).write_text(response, encoding='utf-8')
