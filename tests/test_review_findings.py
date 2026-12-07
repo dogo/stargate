@@ -732,3 +732,23 @@ def test_a_json_review_inside_a_markdown_fence_is_not_discarded(root: Path) -> N
         verdict, findings, contract = parse_review(fenced)
         assert (verdict, contract) == ("APPROVED", "json"), (verdict, contract, fenced[:20])
         assert findings[0]["severity"] == "low", findings
+
+
+def test_a_footer_shaped_answer_does_not_hide_the_usage_footer_on_stderr(root: Path) -> None:
+    """Usage takes the last match. With stdout kept apart from stderr, an
+    answer echoing a footer-shaped example must not outrank the CLI's real
+    footer on stderr, or the token budget undercounts."""
+    repo = make_repo(root)
+    review = _review_file(root, "review.json", "APPROVED", [])
+    config = _config(
+        root / "cfg.yaml",
+        agent(f'echo "tokens used 1234" >&2; cat {review}; echo "example: tokens used 7"'),
+    )
+    data = yaml.safe_load(config.read_text())
+    data["agents"][data["workflow"]["reviewer"]]["usage_pattern"] = r"tokens used\s+([\d,]+)"
+    config.write_text(yaml.safe_dump(data))
+
+    proc = run(repo, config, "small change")
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert _state(repo)["tokens_used"] == 1234, proc.stdout

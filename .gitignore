@@ -5,3 +5,5 @@ __pycache__/
 build/
 dist/
 .stargate/
+# Added by code-review-graph
+.code-review-graph/

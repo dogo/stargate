@@ -51,8 +51,14 @@ def record_usage(ctx: RunContext, role: str, transcript: str) -> None:
 
 def _attempt_text(log_path: Path, stdout_path: Path | None) -> str:
     """Everything one attempt printed: without {output}, stdout is kept apart
-    from the trace, and a usage footer may be on either stream."""
-    paths = [log_path] if stdout_path is None else [log_path, stdout_path]
+    from the trace, and a usage footer may be on either stream.
+
+    parse_usage takes the last match, so the CLI's own stderr goes after the
+    model-written stdout, which can echo footer-shaped examples.
+    shortcut: not chronological; a stderr string shaped like the footer would
+    beat a real stdout footer. Tee both streams in order if a CLI does that.
+    """
+    paths = [log_path] if stdout_path is None else [stdout_path, log_path]
     return "".join(path.read_text() for path in paths if path.exists())
 
 
