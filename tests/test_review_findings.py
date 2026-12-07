@@ -249,6 +249,25 @@ def test_a_note_after_a_complete_json_review_does_not_discard_it(root: Path) -> 
         raise AssertionError(f"should not have parsed: {rejected[:40]}")
 
 
+def test_a_cli_warning_on_stderr_does_not_fail_an_approved_review(root: Path) -> None:
+    """A real Claude login-expiry warning on stderr failed an APPROVED run.
+
+    Merged into the answer, it put prose before the JSON object. stderr belongs
+    to the trace; only stdout is the reviewer's answer, so the parser can stay
+    strict about JSON quoted inside prose.
+    """
+    repo = make_repo(root)
+    review = _review_file(root, "review.json", "APPROVED", [])
+    config = _config(root / "cfg.yaml", agent(f"echo 'Warning: sign-in ends' >&2; cat {review}"))
+
+    proc = run(repo, config, "small change")
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    artifacts = _artifacts(repo)
+    assert "Warning" not in (artifacts / "review-1.md").read_text()
+    assert "Warning: sign-in ends" in (artifacts / "review-1.md.log").read_text()
+
+
 def test_a_prose_reviewer_still_reaches_both_verdicts(root: Path) -> None:
     """The prose contract is what keeps runs created before this change alive.
 

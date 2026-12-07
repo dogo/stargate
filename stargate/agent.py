@@ -49,6 +49,13 @@ def record_usage(ctx: RunContext, role: str, transcript: str) -> None:
         )
 
 
+def _attempt_text(log_path: Path, stdout_path: Path | None) -> str:
+    """Everything one attempt printed: without {output}, stdout is kept apart
+    from the trace, and a usage footer may be on either stream."""
+    paths = [log_path] if stdout_path is None else [log_path, stdout_path]
+    return "".join(path.read_text() for path in paths if path.exists())
+
+
 def attempt_log_path(output_path: Path, attempt: int) -> Path:
     # Attempt one keeps the historical path, so retries-off runs retain the
     # same artifacts while later failures cannot overwrite its evidence.
@@ -91,6 +98,8 @@ def invoke_agent(
     # test command cannot unexpectedly become a path.
     cmd = [part.replace("{output}", str(output_path)) for part in cmd]
     cmd = expand_test_command(cmd, ctx.test_command)
+    # Without {output}, stdout alone is the answer; stderr stays in the trace.
+    stdout_path = None if writes_final else output_path
     timeout = float(ctx.config.get("settings", {}).get("agent_timeout_seconds", 1800))
     env = agent_env(agent_entry(ctx.config, role))
     retries, backoff = retry_settings(ctx.config)
@@ -116,14 +125,15 @@ def invoke_agent(
 
         # A retry or explicitly redone stage must not inherit an earlier
         # answer and pass the output contract after writing nothing.
-        if writes_final and output_path.exists():
-            output_path.unlink()
+        # Without {output} it holds this attempt's stdout, charged as usage.
+        output_path.unlink(missing_ok=True)
 
         started = time.monotonic()
         try:
             proc = run_process(
                 [*cmd, prompt], cwd, timeout=timeout or None, log_path=log_path,
                 env=env, output_label=process_label,
+                stdout_path=stdout_path,
             )
         except OSError as exc:
             # A process that cannot be started will fail the same way after a
@@ -132,11 +142,15 @@ def invoke_agent(
                 f"Could not start the agent for role '{role}': {exc}"
             ) from exc
         except KeyboardInterrupt:
-            trace = log_path.read_text() if log_path.exists() else ""
+            trace = _attempt_text(log_path, stdout_path)
             record_usage(ctx, role, trace)
             raise
         except StargateError as exc:
-            trace = log_path.read_text() if log_path.exists() else ""
+            trace = _attempt_text(log_path, stdout_path)
+            if stdout_path is not None and stdout_path.exists():
+                # The next attempt replaces it; the attempt's trace keeps it.
+                with log_path.open("a") as handle:
+                    handle.write(stdout_path.read_text())
             if termination_requested():
                 record_usage(ctx, role, trace)
                 raise
@@ -174,11 +188,12 @@ def invoke_agent(
             continue
 
         transcript = proc.stdout or ""
+        usage_text = _attempt_text(log_path, stdout_path)
         print_output(
             f"\n[{role_label}] exit {proc.returncode} in "
             f"{time.monotonic() - started:.0f}s"
         )
-        record_usage(ctx, role, transcript)
+        record_usage(ctx, role, usage_text)
         break
 
     if not writes_final:
