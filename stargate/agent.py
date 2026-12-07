@@ -193,7 +193,6 @@ def invoke_agent(
                 raise StargateError("Orchestrator is terminating.") from None
             continue
 
-        transcript = proc.stdout or ""
         usage_text = _attempt_text(log_path, stdout_path)
         print_output(
             f"\n[{role_label}] exit {proc.returncode} in "
@@ -203,8 +202,7 @@ def invoke_agent(
         break
 
     if not writes_final:
-        output_path.write_text(transcript)
-        return transcript
+        return proc.stdout or ""
 
     final = output_path.read_text() if output_path.exists() else ""
     if not final.strip():

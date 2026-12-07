@@ -215,7 +215,9 @@ def run_process(
                         break
                     # Growing byte count is the "still moving, not hung" signal;
                     # the trace itself stays out of the terminal.
-                    size = log_path.stat().st_size if log_path.exists() else 0
+                    size = os.fstat(handle.fileno()).st_size
+                    if stdout_path is not None:
+                        size += os.fstat(out.fileno()).st_size
                     elapsed = time.monotonic() - started
                     print_output(
                         f"{prefix}  ... {elapsed:.0f}s elapsed, "
