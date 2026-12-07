@@ -1019,7 +1019,8 @@ developer:
 ```
 
 Agents without `{output}` keep using stdout, which is correct for the Claude
-roles as configured. If a command declares `{output}` and writes nothing there,
+roles as configured. Their stderr goes only to the `.log`, so a CLI warning
+(a login about to expire, say) cannot sit in front of the answer. If a command declares `{output}` and writes nothing there,
 the run stops rather than silently forwarding an empty plan.
 
 This also protects the verdict: a reviewer's trailing session footer would
