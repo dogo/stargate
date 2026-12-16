@@ -1309,7 +1309,7 @@ config supplies:
 ```yaml
 developer:
   command: [codex, exec, --sandbox, workspace-write, --output-last-message, "{output}"]
-  usage_pattern: 'tokens used\s+([\d,]+)'
+  usage_pattern: 'tokens used\s+([\d.,]+)'
 ```
 
 The totals are summed across phases and checked at each phase boundary. So a

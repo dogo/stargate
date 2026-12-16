@@ -29,7 +29,7 @@ command: [codex, exec, --sandbox, read-only, --output-last-message, "{output}"]
 ```
 
 The footer stays on stdout, which is exactly where `usage_pattern` reads it:
-`'tokens used\s+([\d,]+)'` matches across the newline and yields `7875`.
+`'tokens used\s+([\d.,]+)'` matches across the newline and yields `7875`.
 
 ## Sandbox modes map onto the roles
 

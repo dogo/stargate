@@ -71,7 +71,7 @@ vendors:
           - "{output}"
         probe: "Read the file {probe_file} and reply with its contents, nothing else."
         probe_expect: read
-        usage_pattern: 'tokens used\s+([\d,]+)'
+        usage_pattern: 'tokens used\s+([\d.,]+)'
 
       codex_writer:
         command:
@@ -83,7 +83,7 @@ vendors:
           - "{output}"
         probe: "Create the file {probe_file} containing exactly OK, then reply OK."
         probe_expect: write
-        usage_pattern: 'tokens used\s+([\d,]+)'
+        usage_pattern: 'tokens used\s+([\d.,]+)'
   kiro:
     description: Kiro CLI through kiro-stargate (examples/kiro)
     agents:
