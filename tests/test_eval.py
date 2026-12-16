@@ -116,3 +116,36 @@ def test_fault_injection_developer_applies_the_patch_but_never_sees_accept(root:
     assert proc.returncode == 0, proc.stdout + proc.stderr
     result = json.loads((out / "results.json").read_text())["results"][0]
     assert result["accepted"], result
+
+
+def test_repeat_reports_how_often_a_task_passes_not_just_the_last_run(root: Path) -> None:
+    # One run per task cannot tell a flaky task from a solid one; comparing configs
+    # needs the pass rate over repetitions.
+    tasks = root / "tasks"
+    check = "import pathlib, sys; sys.exit(pathlib.Path('out.txt').read_text() != 'ok\\n')\n"
+    _task(tasks, "flaky", check)
+    counter = root / "count"
+    config = root / "agents.yaml"
+    write_config(config, 'echo "VERDICT: APPROVED"', test_command="true")
+    cfg = yaml.safe_load(config.read_text())
+    cfg["agents"]["dev"]["command"] = agent(
+        f"echo x >> {counter}; "
+        f'if [ "$(wc -l < {counter})" -eq 1 ]; then echo ok; else echo bad; fi > out.txt'
+    )
+    config.write_text(yaml.safe_dump(cfg))
+
+    out = root / "out"
+    proc = subprocess.run(
+        [sys.executable, str(ROOT / "eval" / "run_eval.py"), "--config", str(config),
+         "--tasks", str(tasks), "--out", str(out), "--repeat", "2"],
+        text=True, capture_output=True, env={**os.environ, "TMPDIR": str(root)},
+    )
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    summary = json.loads((out / "results.json").read_text())
+    row = summary["tasks"]["flaky"]
+    assert (row["accepted"], row["runs"]) == (1, 2), summary
+    assert set(row["reviews"]) == {"min", "median", "max"}, row
+    assert [r["accepted"] for r in summary["results"]] == [True, False], summary
+    assert (out / "flaky.1" / "stargate.log").is_file()
+    assert (out / "flaky.2" / "stargate.log").is_file()
+    assert "flaky: 1/2 accepted" in proc.stdout, proc.stdout

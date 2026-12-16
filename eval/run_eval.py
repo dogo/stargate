@@ -16,6 +16,7 @@ import datetime as dt
 import json
 import os
 import shutil
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -127,6 +128,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--only", action="append", default=[], help="task name; repeatable")
     parser.add_argument("--out", type=Path, help="default: eval/results/<timestamp>")
     parser.add_argument("--timeout", type=int, default=1800, help="seconds per task")
+    parser.add_argument("--repeat", type=int, default=1, help="runs per task")
     args = parser.parse_args(argv)
 
     tasks = sorted(p for p in args.tasks.iterdir() if (p / "task.md").is_file())
@@ -134,6 +136,8 @@ def main(argv: list[str] | None = None) -> int:
         tasks = [t for t in tasks if t.name in args.only]
     if not tasks:
         parser.error("no tasks selected")
+    if args.repeat < 1:
+        parser.error("--repeat must be at least 1")
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
     out = (args.out or Path(__file__).resolve().parent / "results" / stamp).resolve()
     out.mkdir(parents=True)
@@ -144,27 +148,72 @@ def main(argv: list[str] | None = None) -> int:
 
     results = []
     for task in tasks:
-        print(f"[eval] {task.name} ...", flush=True)
-        result = run_task(
-            task.resolve(), workspace / task.name, out / task.name, config, args.timeout
-        )
-        results.append(result)
-        passed = sum(r["accepted"] for r in results)
-        summary = {"passed": passed, "total": len(results), "results": results}
-        # Written after every task, so an interrupted eval keeps the runs it paid for.
-        (out / "results.json").write_text(json.dumps(summary, indent=2) + "\n")
+        for attempt in range(1, args.repeat + 1):
+            label = task.name if args.repeat == 1 else f"{task.name}.{attempt}"
+            print(f"[eval] {label} ...", flush=True)
+            result = run_task(
+                task.resolve(), workspace / label, out / label, config, args.timeout
+            )
+            result["attempt"] = attempt
+            results.append(result)
+            passed = sum(r["accepted"] for r in results)
+            summary = {
+                "passed": passed, "total": len(results), "tasks": aggregate(results),
+                "results": results,
+            }
+            # Written after every run, so an interrupted eval keeps the runs it paid for.
+            (out / "results.json").write_text(json.dumps(summary, indent=2) + "\n")
+            _print_result(label, result)
+
+    for name, row in summary["tasks"].items():
         print(
-            f"[eval] {task.name}: {'PASS' if result['accepted'] else 'FAIL'} "
-            f"status={result['status']} exit={result['exit_code']} "
-            f"tokens={result['tokens_used']} reviews={result['review_passes']} "
-            f"{result['seconds']}s",
+            f"[eval] {name}: {row['accepted']}/{row['runs']} accepted, min/median/max "
+            f"tokens={_range(row['tokens'])} reviews={_range(row['reviews'])} "
+            f"seconds={_range(row['seconds'])}",
             flush=True,
         )
-
     print(f"[eval] run repositories kept in {workspace}")
     print(f"[eval] {passed}/{len(results)} accepted; details in {out / 'results.json'}")
     return 0 if passed == len(results) else 1
 
+
+def aggregate(results: list[dict]) -> dict:
+    """Per task: how often it was accepted and the median cost, the numbers to compare."""
+    by_task: dict[str, list[dict]] = {}
+    for result in results:
+        by_task.setdefault(result["task"], []).append(result)
+
+    def spread(runs: list[dict], key: str) -> dict:
+        # A median alone hides a bimodal task: a fixer that sometimes needs a third
+        # review costs twice the tokens in those runs.
+        values = [r[key] for r in runs if r[key] is not None]
+        if not values:
+            return {"min": None, "median": None, "max": None}
+        return {"min": min(values), "median": statistics.median(values), "max": max(values)}
+
+    return {
+        name: {
+            "runs": len(runs), "accepted": sum(r["accepted"] for r in runs),
+            "tokens": spread(runs, "tokens_used"),
+            "reviews": spread(runs, "review_passes"),
+            "seconds": spread(runs, "seconds"),
+        }
+        for name, runs in by_task.items()
+    }
+
+
+def _range(values: dict) -> str:
+    return "/".join(str(values[key]) for key in ("min", "median", "max"))
+
+
+def _print_result(label: str, result: dict) -> None:
+    print(
+        f"[eval] {label}: {'PASS' if result['accepted'] else 'FAIL'} "
+        f"status={result['status']} exit={result['exit_code']} "
+        f"tokens={result['tokens_used']} reviews={result['review_passes']} "
+        f"{result['seconds']}s",
+        flush=True,
+    )
 
 if __name__ == "__main__":
     sys.exit(main())

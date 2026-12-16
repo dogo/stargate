@@ -7,6 +7,7 @@ acceptance test. **Each task is one real, billable run** with your effective age
 .venv/bin/python eval/run_eval.py                      # every task
 .venv/bin/python eval/run_eval.py --only fix-slugify   # one task
 .venv/bin/python eval/run_eval.py --config agents.yaml # a standalone config
+.venv/bin/python eval/run_eval.py --repeat 3            # pass rate and spread
 ```
 
 A task is a directory in `tasks/`:
@@ -24,7 +25,10 @@ Results go to `eval/results/<timestamp>/`: `results.json`, rewritten after every
 holds per task the acceptance result, the verdict (`status`), exit code, `tokens_used`,
 review passes, wall time and the `workspace` holding that run's repository, next to each
 task's `stargate.log`. A task over `--timeout` gets SIGTERM, which makes stargate stop its
-agents. Exit 0 only when every task is accepted.
+agents. With `--repeat N` each task runs N times (logs under `<task>.<n>/`) and
+`tasks` in `results.json` gives, per task, how many runs were accepted and the min,
+median and max tokens, review passes and seconds: one run cannot tell a flaky task from a solid one.
+Exit 0 only when every run is accepted.
 
 ## Fault injection
 
