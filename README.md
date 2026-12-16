@@ -93,7 +93,7 @@ and the merged tree goes through review once as a whole.
 
 ### Agents
 
-**Claude Code**, **Codex CLI**, **Kiro CLI**, **Gemini CLI**, and **opencode** are validated
+**Claude Code**, **Codex CLI**, **Kiro CLI**, **opencode**, and **Antigravity CLI** are validated
 integrations, not a closed list of supported agents. The packaged configuration
 uses Claude for the architect and reviewer and Codex for the developer and fixer; the
 [`examples/`](examples/) directory includes verified single-vendor
@@ -162,10 +162,13 @@ developer [codex]: claude
 ```
 
 Only installed, verified command prefixes are offered: Claude Code (`claude`),
-Codex (`codex`), Kiro through `kiro-stargate`, Gemini (`gemini`), and opencode
-through `opencode-stargate`. Finding `kiro-cli` or `opencode` alone is not enough:
+Codex (`codex`), Kiro through `kiro-stargate`, and opencode
+through `opencode-stargate`, plus Antigravity (`agy`) through
+`antigravity-stargate` (also requires `python3`). Finding `kiro-cli`, `opencode`,
+or `agy` alone is not enough:
 install the wrapper described in [examples/kiro](examples/kiro/) (which uses
-macOS paths) or [examples/opencode](examples/opencode/) first.
+macOS paths), [examples/opencode](examples/opencode/), or
+[examples/antigravity](examples/antigravity/) first.
 Other known CLIs may be reported as
 “detected, not configurable”; their vendor-specific flags cannot be guessed.
 Detection only checks PATH and never runs an agent or makes a billable probe.
@@ -278,7 +281,7 @@ executable resolves in every agent environment that requires it — see
 
 It also lists the coding-agent CLIs it recognises that are installed but unused
 by the effective config — the answer to a `MISSING claude` on a machine that has
-`gemini`. It never rewrites the config from that: the flags that make a role
+`agy`. It never rewrites the config from that: the flags that make a role
 read-only, or put the final message in a file, are vendor-specific, and a guessed
 command would run and do the wrong thing. See
 [Adding a different agent CLI](#adding-a-different-agent-cli).
@@ -1016,7 +1019,8 @@ developer:
 ```
 
 Agents without `{output}` keep using stdout, which is correct for the Claude
-roles as configured. If a command declares `{output}` and writes nothing there,
+roles as configured. Their stderr goes only to the `.log`, so a CLI warning
+(a login about to expire, say) cannot sit in front of the answer. If a command declares `{output}` and writes nothing there,
 the run stops rather than silently forwarding an empty plan.
 
 This also protects the verdict: a reviewer's trailing session footer would
@@ -1178,7 +1182,15 @@ was stopped by an uncatchable hard kill such as SIGKILL or power loss. Missing
 or corrupt `state.json` files are shown as unknown rather than crashing or
 hiding the run. If `.stargate/runs/` does not exist or is empty, the command
 reports that there are no runs. Listing only reads recorded state: it never
-creates, repairs or deletes run artifacts.
+creates, repairs or deletes run artifacts. Control characters in recorded text
+are dropped, in `list` and `watch`, so a task fetched from a URL cannot clear
+or spoof the terminal.
+
+`stargate watch` is a live, read-only view of the newest runs: status, stage,
+tokens and, for fan-out runs, each task's status, stage and tokens, read from
+the task's own state while it runs. It refreshes every `--interval` seconds
+(default 2) using plain ANSI, with no extra dependency, until Ctrl-C. It prints
+a single snapshot with `--once` or when stdout is not a terminal.
 
 ## Cleaning runs
 
@@ -1369,7 +1381,7 @@ workflow:
   reviewer: kiro_reviewer
 ```
 
-The mapping is vendor-agnostic: Claude, Codex, Kiro, Gemini, opencode, or another compatible CLI
+The mapping is vendor-agnostic: Claude, Codex, Kiro, opencode, Antigravity, or another compatible CLI
 can fill any role whose permission and output requirements it supports.
 
 ## Adding a different agent CLI
@@ -1401,8 +1413,8 @@ Points 2 through 4 only surface in a real run, so finish with one against a
 throwaway repository before trusting a new agent with your own.
 
 [`examples/`](examples/) has a folder per CLI — [claude](examples/claude/),
-[codex](examples/codex/), [kiro](examples/kiro/), [gemini](examples/gemini/),
-[opencode](examples/opencode/) — each
+[codex](examples/codex/), [kiro](examples/kiro/),
+[opencode](examples/opencode/), [antigravity](examples/antigravity/) — each
 running every role on that one vendor, with a table comparing how they map onto
 the knobs above and notes on which of the four problems each one actually hit.
 

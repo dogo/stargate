@@ -1,5 +1,30 @@
 # AGENTS.md
 
+## Bootstrap: verify the graph daemon + hook (run FIRST, once per session)
+
+The knowledge graph only stays fresh if (a) the machine's `crg-watch` daemon is
+watching THIS repo and (b) this repo has the graph's git hooks. The daemon is
+global but watches only repos explicitly added. Run this idempotent guard at the
+start of a session before relying on the graph; it installs/activates whatever is
+missing and is a no-op when everything is already set up:
+
+```sh
+repo="$(git rev-parse --show-toplevel)"
+# Hooks + MCP config, only for Codex, Claude Code and Antigravity
+# (install creates .git/hooks/pre-commit; it never creates post-commit):
+[ -x "$repo/.git/hooks/pre-commit" ] || for p in codex claude-code antigravity; do
+  code-review-graph install -y --platform "$p"
+done
+# Daemon running:
+code-review-graph daemon status >/dev/null 2>&1 || code-review-graph daemon start
+# This repo watched by the daemon:
+code-review-graph daemon status 2>/dev/null | grep -qF "$repo" \
+  || code-review-graph daemon add "$repo"
+```
+
+If `code-review-graph` is not on PATH, it lives at `$HOME/.local/bin/code-review-graph`.
+
+
 Guidance for Claude Code, Codex and other agents working in this repository.
 Single source: `CLAUDE.md` only imports this file.
 
@@ -159,7 +184,7 @@ What exists:
   does not make the run pay for a fresh review, as long as the worktree fingerprint matches.
 - `doctor` and `doctor --probe`, the latter making one real (billable) call per distinct
   agent, exercising the read or write capability that role actually depends on.
-- `examples/`: five vendors — Claude Code, Codex CLI, Kiro CLI, Gemini CLI and opencode —
+- `examples/`: five vendors — Claude Code, Codex CLI, Kiro CLI, opencode and Antigravity CLI —
   each verified with `--probe`,
   with the differences between them documented (who needs `{output}`, who reports usage,
   who needs a wrapper). Kiro and opencode require wrappers for different reasons:

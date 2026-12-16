@@ -152,6 +152,7 @@ def run_process(
     timeout_is_error: bool = True,
     output_label: str | None = None,
     display_args: list[str] | None = None,
+    stdout_path: Path | None = None,
 ) -> subprocess.CompletedProcess[str]:
     if termination_requested():
         raise StargateError("Orchestrator is terminating.")
@@ -162,15 +163,20 @@ def run_process(
     if log_path is not None:
         # Straight to disk, so a silent multi-minute agent can be tailed live
         # instead of surfacing only once the process exits.
-        with log_path.open("w") as handle:
+        # With stdout_path the answer is stdout alone and stderr stays in the
+        # trace: a CLI warning on stderr must not become part of the answer.
+        with log_path.open("w") as handle, (
+            contextlib.nullcontext(handle) if stdout_path is None
+            else stdout_path.open("w")
+        ) as out:
             proc: subprocess.Popen[str] | None = None
             try:
                 proc = subprocess.Popen(
                     args,
                     cwd=str(cwd),
                     text=True,
-                    stdout=handle,
-                    stderr=subprocess.STDOUT,
+                    stdout=out,
+                    stderr=handle if stdout_path is not None else subprocess.STDOUT,
                     stdin=subprocess.DEVNULL,
                     env=env,
                     start_new_session=True,
@@ -209,7 +215,9 @@ def run_process(
                         break
                     # Growing byte count is the "still moving, not hung" signal;
                     # the trace itself stays out of the terminal.
-                    size = log_path.stat().st_size if log_path.exists() else 0
+                    size = os.fstat(handle.fileno()).st_size
+                    if stdout_path is not None:
+                        size += os.fstat(out.fileno()).st_size
                     elapsed = time.monotonic() - started
                     print_output(
                         f"{prefix}  ... {elapsed:.0f}s elapsed, "
@@ -235,7 +243,8 @@ def run_process(
                         _ACTIVE_PROCESSES.discard(proc)
         if proc is None:  # pragma: no cover - Popen either returns or raises
             raise StargateError(f"Could not start command: {command}")
-        output = log_path.read_text() if log_path.exists() else ""
+        source = log_path if stdout_path is None else stdout_path
+        output = source.read_text() if source.exists() else ""
         returncode = 124 if timed_out else proc.returncode
         if check and returncode != 0:
             raise StargateError(

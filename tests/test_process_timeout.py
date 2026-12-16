@@ -8,11 +8,22 @@ import signal
 import time
 from contextlib import suppress
 from pathlib import Path
+from unittest.mock import patch
 
 import yaml
 
 from stargate.core import HEARTBEAT_SECONDS, StargateError, run_process
 from tests.harness import doctor, fake_bin, make_repo
+
+
+def test_heartbeat_counts_progress_in_separate_answer_and_trace_files(root: Path) -> None:
+    with patch("stargate.core.HEARTBEAT_SECONDS", 0.02), patch("stargate.core.print_output") as log:
+        run_process(
+            ["/bin/sh", "-c", "printf answer; printf warn >&2; sleep 0.2"],
+            root, log_path=root / "trace", stdout_path=root / "answer", timeout=5,
+        )
+    messages = [call.args[0] for call in log.call_args_list]
+    assert any(message.endswith("10 bytes written") for message in messages), messages
 
 
 def test_a_timeout_shorter_than_one_heartbeat_is_still_enforced_on_time(

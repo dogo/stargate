@@ -54,8 +54,9 @@ PROBE_CAPABILITIES = ("read", "write")
 # architect, where the final message goes, sandbox for the writers), and
 # guessing those would produce a config that runs and does the wrong thing.
 # Naming what is installed is the part that can be done without guessing --
-# `examples/` carries the five verified ones.
+# `examples/` carries the verified ones.
 KNOWN_AGENT_CLIS = {
+    "agy": "Antigravity CLI (examples/antigravity)",
     "claude": "Claude Code (examples/claude)",
     "codex": "OpenAI Codex CLI (examples/codex)",
     "kiro-cli": "Kiro CLI (examples/kiro)",
@@ -63,7 +64,6 @@ KNOWN_AGENT_CLIS = {
     "copilot": "GitHub Copilot CLI",
     "crush": "Charm Crush",
     "cursor-agent": "Cursor CLI",
-    "gemini": "Gemini CLI (examples/gemini)",
     "goose": "Block Goose",
     "opencode": "opencode (examples/opencode)",
     "q": "Amazon Q Developer CLI",
@@ -76,6 +76,7 @@ KNOWN_AGENT_CLIS = {
 # use even though its executable never appears in the config. A wrapper the
 # user wrote under a name of their own cannot be seen from here.
 AGENT_CLI_WRAPPERS = {
+    "antigravity-stargate": "agy",
     "claude-json-stargate": "claude",
     "kiro-stargate": "kiro-cli",
     "opencode-stargate": "opencode",
@@ -90,13 +91,16 @@ WRAPPERS_WITH_THEIR_OWN_CLI_LOOKUP = {"kiro-stargate"}
 
 # Extra executables required by shipped wrappers. Running stargate under a
 # Python interpreter does not imply that the wrapper can find python3 on PATH.
-WRAPPER_EXTRA_BINARIES = {"opencode-stargate": ("python3",)}
+WRAPPER_EXTRA_BINARIES = {
+    "antigravity-stargate": ("python3",),
+    "opencode-stargate": ("python3",),
+}
 
 
 def available_agent_clis(configured: set[str]) -> list[tuple[str, str, str]]:
     """Known agent CLIs on PATH that this config does not use: (name, path, what).
 
-    A command prefix may name its executable by path (`/usr/local/bin/gemini`),
+    A command prefix may name its executable by path (`/usr/local/bin/agy`),
     so the comparison is on basenames: reporting a configured agent as an
     unused alternative reads as advice to change what already works. For the
     same reason a shipped wrapper counts as the vendor it calls.

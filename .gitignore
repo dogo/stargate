@@ -6,3 +6,6 @@ build/
 dist/
 .stargate/
 eval/results/
+
+# Added by code-review-graph
+.code-review-graph/
