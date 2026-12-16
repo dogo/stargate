@@ -259,3 +259,31 @@ def test_doctor_requires_the_extra_executables_a_wrapper_declares(root: Path) ->
     assert any(
         line.split()[:2] == ["FOUND", "opencode"] for line in proc.stdout.splitlines()
     ), proc.stdout
+
+
+def test_codex_usage_is_read_whole_when_the_locale_groups_thousands_with_dots(
+    root: Path,
+) -> None:
+    # codex prints "11.227" under a dot-grouping locale. A pattern that stops at
+    # the dot charged 11 tokens for 11,227, silently disarming max_task_tokens.
+    from stargate.config import parse_usage
+
+    repo = Path(__file__).resolve().parents[1]
+    sources = [repo / "stargate" / "agents.yaml", repo / "examples" / "codex" / "agents.yaml"]
+    patterns = [
+        entry["usage_pattern"]
+        for source in sources
+        for entry in yaml.safe_load(source.read_text())["agents"].values()
+        if "tokens used" in entry.get("usage_pattern", "")
+    ]
+    vendors = yaml.safe_load((repo / "stargate" / "vendors.yaml").read_text())
+    patterns += [
+        entry["usage_pattern"]
+        for vendor in vendors["vendors"].values()
+        for entry in (vendor.get("agents") or {}).values()
+        if "tokens used" in entry.get("usage_pattern", "")
+    ]
+    assert len(patterns) >= 6, patterns
+    for pattern in patterns:
+        assert parse_usage("tokens used\n11.227\n", pattern) == 11227, pattern
+        assert parse_usage("tokens used\n11,227\n", pattern) == 11227, pattern
