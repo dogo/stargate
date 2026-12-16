@@ -149,3 +149,23 @@ def test_repeat_reports_how_often_a_task_passes_not_just_the_last_run(root: Path
     assert (out / "flaky.1" / "stargate.log").is_file()
     assert (out / "flaky.2" / "stargate.log").is_file()
     assert "flaky: 1/2 accepted" in proc.stdout, proc.stdout
+
+
+def test_compare_reads_runs_so_older_results_still_compare(root: Path) -> None:
+    # Deciding between configs means comparing against a baseline paid for earlier;
+    # a summary field added since must not make that baseline unreadable.
+    sys.path.insert(0, str(ROOT / "eval"))
+    from compare import compare
+
+    def run(task: str, accepted: bool, tokens: int, reviews: int) -> dict:
+        return {"task": task, "accepted": accepted, "tokens_used": tokens,
+                "review_passes": reviews, "seconds": 1.0}
+
+    base = {"results": [run("csv", True, 23000, 2), run("csv", True, 54000, 3),
+                        run("gone", True, 1, 1)]}
+    candidate = {"results": [run("csv", False, 20000, 2), run("csv", True, 22000, 2)]}
+    lines = compare(base, candidate)
+    csv = next(line for line in lines if line.startswith("csv"))
+    assert "2/2 -> 1/2" in csv and "2/2.5/3 -> 2/2.0/2" in csv, lines
+    assert "38500.0 -> 21000.0" in csv, lines
+    assert any(line.startswith("gone") and "only in base" in line for line in lines), lines
