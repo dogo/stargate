@@ -36,9 +36,8 @@ def _role_label(ctx: RunContext, role: str) -> str:
 
 def record_usage(ctx: RunContext, role: str, transcript: str) -> None:
     """Charge one completed attempt, including one the vendor rejected late."""
-    used = parse_usage(
-        transcript, agent_entry(ctx.config, role).get("usage_pattern")
-    )
+    entry = agent_entry(ctx.config, role)
+    used = parse_usage(transcript, entry.get("usage_pattern"), entry.get("usage_scale"))
     ctx.tokens_used += used
     if used:
         cap = token_cap(ctx.config)

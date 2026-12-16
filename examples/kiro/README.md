@@ -43,9 +43,12 @@ kiro-cli reports fractional credits. A `([\d,]+)` pattern captures the `0` of
 `Credits: 0.21` and the budget silently counts nothing — a run costing 0.53
 credits reported `Tokens reported: 0`.
 
-Capturing the dot works because `parse_usage` strips it, turning `0.21` into
-`21`. The budget then counts hundredths of a credit, so set `max_task_tokens`
-in that same unit or leave it at `0`.
+The pattern captures the dot, and `usage_scale: 100` reads the capture as a decimal
+and counts hundredths of a credit: `0.21` is `21`, `0.9` is `90`, `0.09` is `9`.
+Without a scale, `parse_usage` treats a dot as a thousands separator (right for
+Codex's `11.227` tokens), and `0.9` and `0.09` would both count `9`. Set
+`max_task_tokens` in hundredths of a credit, or leave it at `0`. The eval and the
+budget still label this number "tokens".
 
 ## What this config gives up
 

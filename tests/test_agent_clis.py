@@ -10,7 +10,7 @@ import yaml
 
 from stargate.doctor import available_agent_clis
 from stargate.wizard import load_vendors
-from tests.harness import doctor, fake_bin, make_repo, write_config
+from tests.harness import doctor, fake_bin, make_repo, run, write_config
 
 
 def test_retired_gemini_cli_is_not_detected_or_offered_by_the_wizard(root: Path) -> None:
@@ -303,3 +303,39 @@ def test_codex_usage_is_read_whole_when_the_locale_groups_thousands_with_dots(
     for pattern in patterns:
         assert parse_usage("tokens used\n11.227\n", pattern) == 11227, pattern
         assert parse_usage("tokens used\n11,227\n", pattern) == 11227, pattern
+
+
+def test_kiro_credits_keep_their_decimal_places(root: Path) -> None:
+    # Kiro prints fractional credits. Stripping the dot read 0.9 and 0.09 both as
+    # 9, and 1.5 and 1.50 as 15 and 150: a 10x error whenever the decimals varied.
+    from stargate.config import parse_usage
+
+    repo = Path(__file__).resolve().parents[1]
+    entries = list(yaml.safe_load(
+        (repo / "examples" / "kiro" / "agents.yaml").read_text())["agents"].values())
+    vendors = yaml.safe_load((repo / "stargate" / "vendors.yaml").read_text())
+    entries += list(vendors["vendors"]["kiro"]["agents"].values())
+    assert len(entries) == 4, entries
+    for entry in entries:
+        pattern, scale = entry["usage_pattern"], entry.get("usage_scale")
+        read = {text: parse_usage(f"Credits: {text}\n", pattern, scale)
+                for text in ("0.9", "0.09", "1.5", "1.50", "0.21", "1,234.5")}
+        assert read == {"0.9": 90, "0.09": 9, "1.5": 150, "1.50": 150, "0.21": 21,
+                        "1,234.5": 123450}, (entry, read)
+
+
+def test_an_invalid_usage_scale_is_rejected_before_any_agent_runs(root: Path) -> None:
+    # A scale that only fails when parsing usage would surface after the first paid call.
+    repo = make_repo(root)
+    config = root / "agents.yaml"
+    write_config(config, 'echo "VERDICT: APPROVED"', test_command="true")
+    data = yaml.safe_load(config.read_text())
+    marker = root / "called"
+    for bad in ("100", 0, True):
+        data["agents"]["dev"]["usage_scale"] = bad
+        data["agents"]["noop"]["command"] = ["/bin/sh", "-c", f"touch {marker}"]
+        config.write_text(yaml.safe_dump(data))
+        proc = run(repo, config, "usage scale")
+        assert proc.returncode != 0, (bad, proc.stdout + proc.stderr)
+        assert "agents.dev.usage_scale must be a positive number" in proc.stdout + proc.stderr
+    assert not marker.exists(), "no agent may run with an invalid usage_scale"
