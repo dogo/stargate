@@ -142,6 +142,7 @@ def test_repeat_reports_how_often_a_task_passes_not_just_the_last_run(root: Path
     )
     assert proc.returncode == 1, proc.stdout + proc.stderr
     summary = json.loads((out / "results.json").read_text())
+    assert summary["complete"] is True, summary
     row = summary["tasks"]["flaky"]
     assert (row["accepted"], row["runs"]) == (1, 2), summary
     assert set(row["reviews"]) == {"min", "median", "max"}, row
@@ -190,3 +191,61 @@ def test_task_flags_reach_stargate_run(root: Path) -> None:
     assert result["commit"] is None, result
     assert result["accept_output"] == "the run left no commit to judge", result
     assert proc.returncode == 1, proc.stdout + proc.stderr
+
+
+def test_gate_fails_on_lost_acceptance_and_only_warns_on_cost(root: Path) -> None:
+    # Before a release, a fault the reviewer used to catch and now misses is the
+    # regression that matters; token cost is too noisy at three runs to block on.
+    sys.path.insert(0, str(ROOT / "eval"))
+    from compare import gate
+
+    def run(task: str, accepted: bool, tokens: int) -> dict:
+        return {"task": task, "accepted": accepted, "tokens_used": tokens,
+                "review_passes": 2, "seconds": 1.0}
+
+    base = {"results": [run("csv", True, 20000), run("csv", True, 20000),
+                        run("ledger", True, 10000), run("gone", True, 1)]}
+    candidate = {"complete": True, "results": [
+        run("csv", True, 20000), run("csv", False, 20000), run("ledger", True, 30000)]}
+    failures, warnings = gate(base, candidate)
+    assert any(f.startswith("csv: accepted 1/2") for f in failures), failures
+    assert any(f.startswith("gone:") for f in failures), failures
+    assert not any(f.startswith("ledger") for f in failures), failures
+    assert warnings == ["ledger: median tokens 30000 vs baseline 10000"], warnings
+
+    # A gate run with another --repeat compares by rate: 3/3 holds a 2/2 baseline.
+    more = {"complete": True, "results": [run("csv", True, 20000)] * 3 + [
+        run("ledger", True, 10000), run("gone", True, 1)]}
+    assert gate(base, more) == ([], []), gate(base, more)
+
+    # A runner that crashed mid-way leaves good runs on disk; they must not pass.
+    crashed = {**more, "complete": False}
+    assert gate(base, crashed)[0] == ["the eval run did not finish; its results are partial"]
+
+
+def test_baseline_promotion_refuses_runs_that_would_shrink_the_gate(root: Path) -> None:
+    # The gate only checks the tasks in its baseline: promoting a crashed or narrower
+    # run would silently stop gating the tasks it lacks, for every later release.
+    sys.path.insert(0, str(ROOT / "eval"))
+    from compare import promotion_error
+
+    def run(task: str) -> dict:
+        return {"task": task, "accepted": True, "tokens_used": 1, "review_passes": 2,
+                "seconds": 1.0}
+
+    base = {"results": [run("csv"), run("ledger")]}
+    assert "did not finish" in promotion_error(base, {"results": [run("csv"), run("ledger")]})
+    narrow = {"complete": True, "results": [run("csv")]}
+    assert promotion_error(base, narrow) == "the run misses baseline tasks: ledger"
+    wider = {"complete": True, "results": [run("csv"), run("ledger"), run("new")]}
+    assert promotion_error(base, wider) is None
+
+    baseline, candidate = root / "baseline.json", root / "candidate.json"
+    baseline.write_text(json.dumps(base))
+    candidate.write_text(json.dumps(narrow))
+    proc = subprocess.run(
+        [sys.executable, str(ROOT / "eval" / "compare.py"), "--promote", str(baseline),
+         str(candidate)], text=True, capture_output=True,
+    )
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert json.loads(baseline.read_text()) == base, "a refused promotion must not write"

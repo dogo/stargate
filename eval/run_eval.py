@@ -163,7 +163,7 @@ def main(argv: list[str] | None = None) -> int:
             passed = sum(r["accepted"] for r in results)
             summary = {
                 "passed": passed, "total": len(results), "tasks": aggregate(results),
-                "results": results,
+                "complete": False, "results": results,
             }
             # Written after every run, so an interrupted eval keeps the runs it paid for.
             (out / "results.json").write_text(json.dumps(summary, indent=2) + "\n")
@@ -176,6 +176,9 @@ def main(argv: list[str] | None = None) -> int:
             f"seconds={_range(row['seconds'])}",
             flush=True,
         )
+    # Only a finished eval says so: the gate must not pass on the runs before a crash.
+    summary["complete"] = True
+    (out / "results.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(f"[eval] run repositories kept in {workspace}")
     print(f"[eval] {passed}/{len(results)} accepted; details in {out / 'results.json'}")
     return 0 if passed == len(results) else 1
