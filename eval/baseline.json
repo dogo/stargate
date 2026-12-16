@@ -1,0 +1,146 @@
+{
+  "passed": 9,
+  "total": 9,
+  "tasks": {
+    "csv-roundtrip": {
+      "runs": 3,
+      "accepted": 3,
+      "median_tokens": 23681,
+      "median_reviews": 2,
+      "median_seconds": 153.8
+    },
+    "duration-days": {
+      "runs": 3,
+      "accepted": 3,
+      "median_tokens": 13672,
+      "median_reviews": 2,
+      "median_seconds": 85.5
+    },
+    "ledger-cents": {
+      "runs": 3,
+      "accepted": 3,
+      "median_tokens": 15574,
+      "median_reviews": 2,
+      "median_seconds": 99.4
+    }
+  },
+  "results": [
+    {
+      "task": "csv-roundtrip",
+      "exit_code": 0,
+      "seconds": 153.8,
+      "status": "approved",
+      "tokens_used": 23681,
+      "review_passes": 2,
+      "commit": "929e22ab9a86b19ff3c742530a0b6032800031c9",
+      "accepted": true,
+      "accept_output": "ok",
+      "workspace": "/tmp/stargate-eval-lzox2wwd/csv-roundtrip.1",
+      "attempt": 1
+    },
+    {
+      "task": "csv-roundtrip",
+      "exit_code": 0,
+      "seconds": 239.6,
+      "status": "approved",
+      "tokens_used": 53900,
+      "review_passes": 3,
+      "commit": "6f8ba29122d79d2321470f1f8e592f433af91875",
+      "accepted": true,
+      "accept_output": "ok",
+      "workspace": "/tmp/stargate-eval-lzox2wwd/csv-roundtrip.2",
+      "attempt": 2
+    },
+    {
+      "task": "csv-roundtrip",
+      "exit_code": 0,
+      "seconds": 122.4,
+      "status": "approved",
+      "tokens_used": 23146,
+      "review_passes": 2,
+      "commit": "38572493c765f4cdf1768ebb7a39240d3654e537",
+      "accepted": true,
+      "accept_output": "ok",
+      "workspace": "/tmp/stargate-eval-lzox2wwd/csv-roundtrip.3",
+      "attempt": 3
+    },
+    {
+      "task": "duration-days",
+      "exit_code": 0,
+      "seconds": 85.5,
+      "status": "approved",
+      "tokens_used": 14075,
+      "review_passes": 2,
+      "commit": "5cc2dbe1ac4391bfb157eed850428013545bb10f",
+      "accepted": true,
+      "accept_output": "ok",
+      "workspace": "/tmp/stargate-eval-lzox2wwd/duration-days.1",
+      "attempt": 1
+    },
+    {
+      "task": "duration-days",
+      "exit_code": 0,
+      "seconds": 73.4,
+      "status": "approved",
+      "tokens_used": 13494,
+      "review_passes": 2,
+      "commit": "4d99421fff816a0f27c5493ba3a6fe5b64206b94",
+      "accepted": true,
+      "accept_output": "ok",
+      "workspace": "/tmp/stargate-eval-lzox2wwd/duration-days.2",
+      "attempt": 2
+    },
+    {
+      "task": "duration-days",
+      "exit_code": 0,
+      "seconds": 86.1,
+      "status": "approved",
+      "tokens_used": 13672,
+      "review_passes": 2,
+      "commit": "bd5e5da8c60696d1efaf4eb5d78d9c2ffd778880",
+      "accepted": true,
+      "accept_output": "ok",
+      "workspace": "/tmp/stargate-eval-lzox2wwd/duration-days.3",
+      "attempt": 3
+    },
+    {
+      "task": "ledger-cents",
+      "exit_code": 0,
+      "seconds": 90.2,
+      "status": "approved",
+      "tokens_used": 14624,
+      "review_passes": 2,
+      "commit": "602914dd7986822410defe61e5d590154873d448",
+      "accepted": true,
+      "accept_output": "ok",
+      "workspace": "/tmp/stargate-eval-lzox2wwd/ledger-cents.1",
+      "attempt": 1
+    },
+    {
+      "task": "ledger-cents",
+      "exit_code": 0,
+      "seconds": 101.7,
+      "status": "approved",
+      "tokens_used": 15574,
+      "review_passes": 2,
+      "commit": "e59146b420a2ba198294afcf5a51cdab9ea81cd0",
+      "accepted": true,
+      "accept_output": "ok",
+      "workspace": "/tmp/stargate-eval-lzox2wwd/ledger-cents.2",
+      "attempt": 2
+    },
+    {
+      "task": "ledger-cents",
+      "exit_code": 0,
+      "seconds": 99.4,
+      "status": "approved",
+      "tokens_used": 16309,
+      "review_passes": 2,
+      "commit": "37e72dd76cba50e3637a1690914c0fcd0d847e75",
+      "accepted": true,
+      "accept_output": "ok",
+      "workspace": "/tmp/stargate-eval-lzox2wwd/ledger-cents.3",
+      "attempt": 3
+    }
+  ]
+}

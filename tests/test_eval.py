@@ -190,3 +190,29 @@ def test_task_flags_reach_stargate_run(root: Path) -> None:
     assert result["commit"] is None, result
     assert result["accept_output"] == "the run left no commit to judge", result
     assert proc.returncode == 1, proc.stdout + proc.stderr
+
+
+def test_gate_fails_on_lost_acceptance_and_only_warns_on_cost(root: Path) -> None:
+    # Before a release, a fault the reviewer used to catch and now misses is the
+    # regression that matters; token cost is too noisy at three runs to block on.
+    sys.path.insert(0, str(ROOT / "eval"))
+    from compare import gate
+
+    def run(task: str, accepted: bool, tokens: int) -> dict:
+        return {"task": task, "accepted": accepted, "tokens_used": tokens,
+                "review_passes": 2, "seconds": 1.0}
+
+    base = {"results": [run("csv", True, 20000), run("csv", True, 20000),
+                        run("ledger", True, 10000), run("gone", True, 1)]}
+    candidate = {"results": [run("csv", True, 20000), run("csv", False, 20000),
+                             run("ledger", True, 30000)]}
+    failures, warnings = gate(base, candidate)
+    assert any(f.startswith("csv: accepted 1/2") for f in failures), failures
+    assert any(f.startswith("gone:") for f in failures), failures
+    assert not any(f.startswith("ledger") for f in failures), failures
+    assert warnings == ["ledger: median tokens 30000 vs baseline 10000"], warnings
+
+    # A gate run with another --repeat compares by rate: 3/3 holds a 2/2 baseline.
+    more = {"results": [run("csv", True, 20000)] * 3 + [run("ledger", True, 10000),
+                                                        run("gone", True, 1)]}
+    assert gate(base, more) == ([], []), gate(base, more)

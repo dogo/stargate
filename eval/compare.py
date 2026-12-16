@@ -1,6 +1,7 @@
 """Compare two eval results.json files task by task.
 
     python eval/compare.py eval/results/<base>/results.json eval/results/<candidate>/results.json
+    python eval/compare.py --gate eval/baseline.json eval/results/<candidate>/results.json
 """
 
 import json
@@ -31,13 +32,48 @@ def compare(base: dict, candidate: dict) -> list[str]:
     return lines
 
 
+# Tokens are only warned about: at three runs, a bimodal task moves its median this much.
+TOKEN_WARNING = 1.25
+
+
+def gate(base: dict, candidate: dict) -> tuple[list[str], list[str]]:
+    """Release gate: failures for a task that lost accepted runs, warnings for cost."""
+    base, candidate = aggregate(base["results"]), aggregate(candidate["results"])
+    failures, warnings = [], []
+    for name, a in sorted(base.items()):
+        b = candidate.get(name)
+        if b is None:
+            failures.append(f"{name}: in the baseline but not run")
+            continue
+        # Rates, not counts, so a gate run with another --repeat still compares.
+        if b["accepted"] / b["runs"] < a["accepted"] / a["runs"]:
+            failures.append(
+                f"{name}: accepted {b['accepted']}/{b['runs']}, "
+                f"baseline {a['accepted']}/{a['runs']}"
+            )
+        before, after = a["tokens"]["median"], b["tokens"]["median"]
+        if before and after and after > before * TOKEN_WARNING:
+            warnings.append(f"{name}: median tokens {after} vs baseline {before}")
+    return failures, warnings
+
+
 def main(argv: list[str]) -> int:
-    if len(argv) != 2:
+    gating = argv[:1] == ["--gate"]
+    paths = argv[1:] if gating else argv
+    if len(paths) != 2:
         print(__doc__.strip(), file=sys.stderr)
         return 2
-    base, candidate = (json.loads(Path(path).read_text()) for path in argv)
+    base, candidate = (json.loads(Path(path).read_text()) for path in paths)
     print("\n".join(compare(base, candidate)))
-    return 0
+    if not gating:
+        return 0
+    failures, warnings = gate(base, candidate)
+    for line in warnings:
+        print(f"[gate] warning: {line}")
+    for line in failures:
+        print(f"[gate] FAIL: {line}")
+    print(f"[gate] {'FAILED' if failures else 'passed'}")
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":

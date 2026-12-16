@@ -193,7 +193,8 @@ What exists:
   `main` and every pull request, on Python 3.10 and 3.13. `.github/workflows/release.yml`
   triggers on a version tag: it checks the tag against `pyproject.toml`, builds, and publishes
   by trusted publishing (no token anywhere). Releasing does not re-run the tests -- CI already
-  did, on the commit being tagged.
+  did, on the commit being tagged. Before tagging, run `make eval-gate`: the billable eval
+  gate against `eval/baseline.json` (see `eval/README.md`), which CI cannot run.
 - **On PyPI as `stargate-cli`** since 1.0.0 (`stargate` belongs to DataStax). Only that name
   is long: the command, the import package and `pipx install .` are unchanged, and `pipx
   uninstall` is the one place the distribution name shows up.
