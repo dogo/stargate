@@ -221,3 +221,31 @@ def test_gate_fails_on_lost_acceptance_and_only_warns_on_cost(root: Path) -> Non
     # A runner that crashed mid-way leaves good runs on disk; they must not pass.
     crashed = {**more, "complete": False}
     assert gate(base, crashed)[0] == ["the eval run did not finish; its results are partial"]
+
+
+def test_baseline_promotion_refuses_runs_that_would_shrink_the_gate(root: Path) -> None:
+    # The gate only checks the tasks in its baseline: promoting a crashed or narrower
+    # run would silently stop gating the tasks it lacks, for every later release.
+    sys.path.insert(0, str(ROOT / "eval"))
+    from compare import promotion_error
+
+    def run(task: str) -> dict:
+        return {"task": task, "accepted": True, "tokens_used": 1, "review_passes": 2,
+                "seconds": 1.0}
+
+    base = {"results": [run("csv"), run("ledger")]}
+    assert "did not finish" in promotion_error(base, {"results": [run("csv"), run("ledger")]})
+    narrow = {"complete": True, "results": [run("csv")]}
+    assert promotion_error(base, narrow) == "the run misses baseline tasks: ledger"
+    wider = {"complete": True, "results": [run("csv"), run("ledger"), run("new")]}
+    assert promotion_error(base, wider) is None
+
+    baseline, candidate = root / "baseline.json", root / "candidate.json"
+    baseline.write_text(json.dumps(base))
+    candidate.write_text(json.dumps(narrow))
+    proc = subprocess.run(
+        [sys.executable, str(ROOT / "eval" / "compare.py"), "--promote", str(baseline),
+         str(candidate)], text=True, capture_output=True,
+    )
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert json.loads(baseline.read_text()) == base, "a refused promotion must not write"

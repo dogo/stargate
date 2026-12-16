@@ -23,7 +23,7 @@ eval-gate: dev
 # Promote the latest gate run to the baseline, on purpose, when a new level is intended.
 eval-baseline:
 	@latest=$$(ls -td eval/results/gate-*/ | head -1); \
-	cp $${latest}results.json eval/baseline.json && echo "eval/baseline.json <- $$latest"
+	.venv/bin/python eval/compare.py --promote eval/baseline.json $${latest}results.json
 
 install:
 	pipx install --force .

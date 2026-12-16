@@ -69,4 +69,5 @@ cannot pass on the runs it saved before. Run it before
 tagging a release; CI has no agents to run it.
 
 When a change is meant to move the level, promote the latest gate run on purpose with
-`make eval-baseline` and commit `eval/baseline.json`.
+`make eval-baseline` and commit `eval/baseline.json`. It refuses a run that did not finish
+or that misses a task of the current baseline, since the gate only checks baseline tasks.

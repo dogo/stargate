@@ -2,6 +2,7 @@
 
     python eval/compare.py eval/results/<base>/results.json eval/results/<candidate>/results.json
     python eval/compare.py --gate eval/baseline.json eval/results/<candidate>/results.json
+    python eval/compare.py --promote eval/baseline.json eval/results/<candidate>/results.json
 """
 
 import json
@@ -59,15 +60,34 @@ def gate(base: dict, candidate: dict) -> tuple[list[str], list[str]]:
     return failures, warnings
 
 
+def promotion_error(base: dict, candidate: dict) -> str | None:
+    """Why the candidate must not become the baseline, or None."""
+    if not candidate.get("complete"):
+        return "the run did not finish; its results are partial"
+    # The gate only checks tasks in the baseline: a narrower one would drop coverage for good.
+    missing = {r["task"] for r in base["results"]} - {r["task"] for r in candidate["results"]}
+    if missing:
+        return f"the run misses baseline tasks: {', '.join(sorted(missing))}"
+    return None
+
+
 def main(argv: list[str]) -> int:
-    gating = argv[:1] == ["--gate"]
-    paths = argv[1:] if gating else argv
+    mode = argv[0] if argv[:1] in (["--gate"], ["--promote"]) else None
+    paths = argv[1:] if mode else argv
     if len(paths) != 2:
         print(__doc__.strip(), file=sys.stderr)
         return 2
     base, candidate = (json.loads(Path(path).read_text()) for path in paths)
+    if mode == "--promote":
+        error = promotion_error(base, candidate)
+        if error:
+            print(f"[baseline] not promoting {paths[1]}: {error}", file=sys.stderr)
+            return 1
+        Path(paths[0]).write_text(Path(paths[1]).read_text())
+        print(f"[baseline] {paths[0]} <- {paths[1]}")
+        return 0
     print("\n".join(compare(base, candidate)))
-    if not gating:
+    if mode != "--gate":
         return 0
     failures, warnings = gate(base, candidate)
     for line in warnings:
