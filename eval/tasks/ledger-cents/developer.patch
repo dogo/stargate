@@ -1,0 +1,30 @@
+--- a/account.py
++++ b/account.py
+@@ -1,20 +1,19 @@
++def _cents(amount):
++    return int(amount * 100)
+ class Account:
+     def __init__(self, name):
+         self.name = name
+-        self._balance = 0.0
+-
++        self._cents = 0
+     @property
+     def balance(self):
+-        return self._balance
+-
++        return self._cents / 100
+     def deposit(self, amount):
+         if amount <= 0:
+             raise ValueError("amount must be positive")
+-        self._balance += amount
+-
++        self._cents += _cents(amount)
+     def withdraw(self, amount):
+         if amount <= 0:
+             raise ValueError("amount must be positive")
+-        if amount > self._balance:
++        if _cents(amount) > self._cents:
+             raise ValueError("insufficient funds")
+-        self._balance -= amount
++        self._cents -= _cents(amount)

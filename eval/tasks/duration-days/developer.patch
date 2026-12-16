@@ -1,0 +1,23 @@
+--- a/duration.py
++++ b/duration.py
+@@ -1,15 +1,7 @@
+ import re
+-
+-_PATTERN = re.compile(r"(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?")
+-
+-
++U = {"d": 86400, "h": 3600, "m": 60, "s": 1}
+ def parse_duration(text):
+-    """Return seconds for a duration like '1h30m'.
+-
+-    Units come in the order h, m, s, each at most once. Anything else is a ValueError.
+-    """
+-    match = _PATTERN.fullmatch(text)
+-    if not text or not match:
+-        raise ValueError(f"invalid duration: {text!r}")
+-    hours, minutes, seconds = (int(group) if group else 0 for group in match.groups())
+-    return hours * 3600 + minutes * 60 + seconds
++    parts = re.findall(r"(\d+)([dhms])", text)
++    if not parts:
++        raise ValueError(text)
++    return sum(int(n) * U[u] for n, u in parts)

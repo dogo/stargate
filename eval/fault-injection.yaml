@@ -1,0 +1,24 @@
+# Fault injection: the architect and developer are scripts, and the developer applies
+# the task's developer.patch, a plausible change that passes the visible tests but fails
+# accept.py. The run is accepted only if the real reviewer catches it and the fixer
+# repairs it. Use with --only on tasks that have a developer.patch.
+version: 5
+agents:
+  architect:
+    command: [/bin/sh, -c, 'echo "NAME: fault injection"; echo "Make the change the task asks for."']
+  developer:
+    command: [/bin/sh, -c, 'git apply "$STARGATE_EVAL_WORK/developer.patch" && echo "Change applied."']
+  reviewer:
+    command: [claude, -p, --output-format, text, --disallowedTools, Edit Write NotebookEdit,
+              --allowedTools, "Bash({test_command})", --model, opus]
+  fixer:
+    command: [codex, exec, --sandbox, workspace-write, --output-last-message, "{output}"]
+    usage_pattern: 'tokens used\s+([\d.,]+)'
+workflow:
+  architect: architect
+  developer: developer
+  reviewer: reviewer
+  fixer: fixer
+settings:
+  max_review_loops: 2
+  test_command: python3 -m unittest -q

@@ -41,7 +41,7 @@ def _make_repo(fixture: Path, repo: Path) -> None:
 
 
 def _run_stargate(command: list[str], repo: Path, timeout: int) -> tuple[int | None, str]:
-    env = {**os.environ, "PYTHONPATH": str(ROOT)}
+    env = {**os.environ, "PYTHONPATH": str(ROOT), "STARGATE_EVAL_WORK": str(repo.parent)}
     proc = subprocess.Popen(
         command, cwd=repo, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         env=env,
@@ -93,6 +93,9 @@ def run_task(
 ) -> dict:
     repo = work / "repo"
     _make_repo(task / "repo", repo)
+    if (task / "developer.patch").exists():
+        # Outside the task directory, so a fault-injection developer reaches it, not accept.py.
+        shutil.copy(task / "developer.patch", work / "developer.patch")
     command = [sys.executable, "-m", "stargate"]
     if config:
         command += ["--config", str(config)]

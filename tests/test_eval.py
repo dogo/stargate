@@ -87,3 +87,32 @@ def _alive(pid: int) -> bool:
     except ProcessLookupError:
         return False
     return True
+
+
+def test_fault_injection_developer_applies_the_patch_but_never_sees_accept(root: Path) -> None:
+    # The fault-injection eval scripts the developer so only review and fix are
+    # measured; its patch must reach the run while accept.py stays hidden.
+    tasks = root / "tasks"
+    accept = "import pathlib, sys; sys.exit('y = 2' not in pathlib.Path('app.py').read_text())\n"
+    _task(tasks, "inject", accept)
+    (tasks / "inject" / "developer.patch").write_text(
+        "--- a/app.py\n+++ b/app.py\n@@ -1 +1,2 @@\n x = 1\n+y = 2\n"
+    )
+    config = root / "agents.yaml"
+    write_config(config, 'echo "VERDICT: APPROVED"', test_command="true")
+    cfg = yaml.safe_load(config.read_text())
+    cfg["agents"]["dev"]["command"] = agent(
+        'test ! -e "$STARGATE_EVAL_WORK/accept.py" || exit 9; '
+        'git apply "$STARGATE_EVAL_WORK/developer.patch" && echo done'
+    )
+    config.write_text(yaml.safe_dump(cfg))
+
+    out = root / "out"
+    proc = subprocess.run(
+        [sys.executable, str(ROOT / "eval" / "run_eval.py"), "--config", str(config),
+         "--tasks", str(tasks), "--out", str(out)],
+        text=True, capture_output=True, env={**os.environ, "TMPDIR": str(root)},
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    result = json.loads((out / "results.json").read_text())["results"][0]
+    assert result["accepted"], result
