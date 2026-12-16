@@ -38,8 +38,10 @@ TOKEN_WARNING = 1.25
 
 def gate(base: dict, candidate: dict) -> tuple[list[str], list[str]]:
     """Release gate: failures for a task that lost accepted runs, warnings for cost."""
-    base, candidate = aggregate(base["results"]), aggregate(candidate["results"])
     failures, warnings = [], []
+    if not candidate.get("complete"):
+        failures.append("the eval run did not finish; its results are partial")
+    base, candidate = aggregate(base["results"]), aggregate(candidate["results"])
     for name, a in sorted(base.items()):
         b = candidate.get(name)
         if b is None:

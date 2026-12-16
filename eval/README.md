@@ -63,7 +63,9 @@ three times each (billable: about 190k tokens and 40 minutes), and compares the 
 the committed `eval/baseline.json`. It **fails** when a task's accepted rate drops below the
 baseline, the regression that matters: a fault the reviewer or fixer used to catch now gets
 through. It only **warns** when median tokens rise more than 25%, because at three runs a
-bimodal task such as csv-roundtrip moves its median that much on its own. Run it before
+bimodal task such as csv-roundtrip moves its median that much on its own. It also fails when
+the eval did not finish (`results.json` lacks `"complete": true`), so a crash mid-way
+cannot pass on the runs it saved before. Run it before
 tagging a release; CI has no agents to run it.
 
 When a change is meant to move the level, promote the latest gate run on purpose with

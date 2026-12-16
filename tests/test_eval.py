@@ -142,6 +142,7 @@ def test_repeat_reports_how_often_a_task_passes_not_just_the_last_run(root: Path
     )
     assert proc.returncode == 1, proc.stdout + proc.stderr
     summary = json.loads((out / "results.json").read_text())
+    assert summary["complete"] is True, summary
     row = summary["tasks"]["flaky"]
     assert (row["accepted"], row["runs"]) == (1, 2), summary
     assert set(row["reviews"]) == {"min", "median", "max"}, row
@@ -204,8 +205,8 @@ def test_gate_fails_on_lost_acceptance_and_only_warns_on_cost(root: Path) -> Non
 
     base = {"results": [run("csv", True, 20000), run("csv", True, 20000),
                         run("ledger", True, 10000), run("gone", True, 1)]}
-    candidate = {"results": [run("csv", True, 20000), run("csv", False, 20000),
-                             run("ledger", True, 30000)]}
+    candidate = {"complete": True, "results": [
+        run("csv", True, 20000), run("csv", False, 20000), run("ledger", True, 30000)]}
     failures, warnings = gate(base, candidate)
     assert any(f.startswith("csv: accepted 1/2") for f in failures), failures
     assert any(f.startswith("gone:") for f in failures), failures
@@ -213,6 +214,10 @@ def test_gate_fails_on_lost_acceptance_and_only_warns_on_cost(root: Path) -> Non
     assert warnings == ["ledger: median tokens 30000 vs baseline 10000"], warnings
 
     # A gate run with another --repeat compares by rate: 3/3 holds a 2/2 baseline.
-    more = {"results": [run("csv", True, 20000)] * 3 + [run("ledger", True, 10000),
-                                                        run("gone", True, 1)]}
+    more = {"complete": True, "results": [run("csv", True, 20000)] * 3 + [
+        run("ledger", True, 10000), run("gone", True, 1)]}
     assert gate(base, more) == ([], []), gate(base, more)
+
+    # A runner that crashed mid-way leaves good runs on disk; they must not pass.
+    crashed = {**more, "complete": False}
+    assert gate(base, crashed)[0] == ["the eval run did not finish; its results are partial"]
