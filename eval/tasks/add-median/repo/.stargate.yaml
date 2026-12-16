@@ -1,0 +1,2 @@
+settings:
+  test_command: "python3 -m unittest -q"
