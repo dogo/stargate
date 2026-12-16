@@ -297,3 +297,63 @@ def test_readme_describes_resuming_into_the_review_cycle(root: Path) -> None:
     assert "A verdict never covers a tree its reviewer did not see." in compact
     # The old promise is gone: it is the behaviour this change replaced.
     assert "review loop always restarts from its first attempt" not in compact
+
+
+def _malformed_config(root: Path, reviews: Path, script: str) -> Path:
+    config = root / "malformed.yaml"
+    config.write_text(
+        yaml.safe_dump(
+            {
+                "agents": {
+                    "noop": {"command": agent("echo done")},
+                    "dev": {"command": agent("echo change >> impl.txt")},
+                    "rev": {"command": _counting(reviews, script)},
+                },
+                "workflow": {
+                    "architect": "noop",
+                    "developer": "dev",
+                    "reviewer": "rev",
+                    "fixer": "noop",
+                },
+                "settings": {"max_review_loops": 1, "test_command": "true"},
+            }
+        )
+    )
+    return config
+
+
+def test_a_malformed_review_is_asked_again_not_fatal(root: Path) -> None:
+    # Seen in the eval: a stray quote in the reviewer's JSON failed the whole run
+    # and threw away everything already paid for. One typo costs one more review.
+    repo = make_repo(root)
+    reviews = root / "reviews.txt"
+    config = _malformed_config(
+        root,
+        reviews,
+        'if [ "$call" = 1 ]; then echo \'{"verdict": "APPROVED", "line":8"}\'; '
+        'else case "$0" in *"previous reply was rejected"*) echo "VERDICT: APPROVED";; '
+        "*) echo no-hint;; esac; fi",
+    )
+
+    proc = run(repo, config, "retry a malformed review")
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert _calls(reviews) == 2, proc.stdout
+    _, state = _run_state(repo)
+    artifacts = repo / ".stargate" / "runs" / state["run_id"]
+    assert '"line":8"' in (artifacts / "malformed-review-1.md").read_text()
+    assert (artifacts / "review-1.md").read_text().strip() == "VERDICT: APPROVED"
+
+
+def test_a_review_malformed_twice_still_fails_the_run(root: Path) -> None:
+    # The retry is one second chance, not a loop: a reviewer that cannot follow the
+    # format must still stop the run loudly instead of paying for reviews forever.
+    repo = make_repo(root)
+    reviews = root / "reviews.txt"
+    config = _malformed_config(root, reviews, "echo not a verdict")
+
+    proc = run(repo, config, "malformed twice")
+
+    assert proc.returncode != 0, proc.stdout + proc.stderr
+    assert _calls(reviews) == 2, proc.stdout
+    assert "neither a JSON review object" in proc.stdout + proc.stderr, proc.stdout

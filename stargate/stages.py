@@ -1043,7 +1043,8 @@ def review_and_finish(
 
     enter_stage(ctx, "review")
     for attempt in range(start, max_loops + 1):
-        if pending is not None:
+        replaying = pending is not None
+        if replaying:
             review, pending = pending, None
             print(
                 f"\n=== REVIEW {attempt + 1} (skipped, reusing "
@@ -1075,7 +1076,28 @@ def review_and_finish(
         try:
             reviewed, ctx.findings, contract = parse_review(review)
         except StargateError as exc:
-            raise StargateError(f"{exc} See {artifact}") from exc
+            if replaying:
+                raise StargateError(f"{exc} See {artifact}") from exc
+            # One typo in the reviewer's JSON should cost one more review, not the run.
+            malformed = artifact.with_name(f"malformed-review-{attempt + 1}.md")
+            artifact.replace(malformed)
+            print(f"[review {attempt + 1}] {exc} Asking once more; first reply in {malformed}")
+            if budget_spent(ctx, f"review {attempt + 1} retry"):
+                return finish(
+                    ctx, task, "BUDGET_EXCEEDED", test_exit, commit=commit, publish=publish
+                )
+            review = invoke_agent(
+                ctx,
+                "reviewer",
+                f"{review_prompt}\n\nYour previous reply was rejected: {exc} "
+                "Reply again, following the output format exactly.",
+                ctx.worktree,
+                artifact,
+            ).strip()
+            try:
+                reviewed, ctx.findings, contract = parse_review(review)
+            except StargateError as again:
+                raise StargateError(f"{again} See {artifact}") from again
         verdict = _policy_verdict(reviewed, ctx.findings, contract, blocking)
         if verdict != reviewed:
             print(

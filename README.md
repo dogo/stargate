@@ -853,7 +853,9 @@ Two things the prompt templates have to respect:
   it: one JSON object as described in
   [Structured review findings](#structured-review-findings), or a response whose
   last line is exactly `VERDICT: APPROVED` or `VERDICT: CHANGES_REQUESTED`.
-  Anything else aborts the run.
+  Anything else gets the reviewer one more call, with the parse error appended to
+  its prompt, and the rejected reply kept as `malformed-review-<n>.md`; a second
+  malformed reply aborts the run. A review replayed by `resume` gets no retry.
 
 ## Structured review findings
 
