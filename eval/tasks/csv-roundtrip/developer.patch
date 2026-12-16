@@ -1,0 +1,16 @@
+--- a/importer.py
++++ b/importer.py
+@@ -1,7 +1,10 @@
+ from users import User
+-
+-
+ def import_users(path):
+     with open(path, encoding="utf-8") as handle:
+         lines = handle.read().splitlines()
+-    return [User(*line.split(",")) for line in lines[1:] if line]
++    out = []
++    for line in lines[1:]:
++        if line:
++            parts = line.split(",")
++            out.append(User(",".join(parts[:-2]), parts[-2], parts[-1]))
++    return out

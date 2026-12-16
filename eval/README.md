@@ -25,3 +25,16 @@ holds per task the acceptance result, the verdict (`status`), exit code, `tokens
 review passes, wall time and the `workspace` holding that run's repository, next to each
 task's `stargate.log`. A task over `--timeout` gets SIGTERM, which makes stargate stop its
 agents. Exit 0 only when every task is accepted.
+
+## Fault injection
+
+`fault-injection.yaml` measures review and fix alone. Its architect and developer are
+scripts: the developer applies the task's `developer.patch`, a plausible change that passes
+the visible tests and fails `accept.py`. A task is accepted only if the real reviewer catches
+the fault and the fixer repairs it. The patch is copied next to the run's repository and
+reached through `$STARGATE_EVAL_WORK`, so it never sits beside `accept.py`.
+
+```bash
+.venv/bin/python eval/run_eval.py --config eval/fault-injection.yaml \
+  --only csv-roundtrip --only ledger-cents --only duration-days
+```
