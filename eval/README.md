@@ -42,3 +42,14 @@ reached through `$STARGATE_EVAL_WORK`, so it never sits beside `accept.py`.
 .venv/bin/python eval/run_eval.py --config eval/fault-injection.yaml \
   --only csv-roundtrip --only ledger-cents --only duration-days
 ```
+
+## Comparing configs
+
+`compare.py` puts two runs side by side, per task: accepted runs, review passes
+(min/median/max) and median tokens. It re-aggregates from each file's runs, so a baseline
+written by an older `run_eval.py` still compares. Repeat both sides (`--repeat 3` or more):
+a single run cannot tell a config change from noise.
+
+```bash
+.venv/bin/python eval/compare.py eval/results/<base>/results.json eval/results/<candidate>/results.json
+```
