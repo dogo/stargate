@@ -1091,7 +1091,9 @@ The commit stages tracked edits and deletions plus new untracked implementation
 files. Gitignored files remain ignored. Stargate also snapshots untracked
 entries around every orchestrator test command and excludes entries that first
 appeared during testing, so an incomplete `.gitignore` does not silently add
-`build/`, `.venv/` or similar output. Tracked files rewritten by a test,
+`build/`, `.venv/` or similar output. Output from tests an agent runs on its own,
+such as a developer creating `__pycache__/` before the orchestrator's first test
+run, is indistinguishable from that agent's work and is committed. Tracked files rewritten by a test,
 such as an intentional snapshot or lockfile, remain part of the reviewed diff
 and are committed. The untracked snapshot uses Git's directory grouping: if a
 suite creates an artifact inside an untracked directory that already existed
