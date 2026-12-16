@@ -169,3 +169,24 @@ def test_compare_reads_runs_so_older_results_still_compare(root: Path) -> None:
     assert "2/2 -> 1/2" in csv and "2/2.5/3 -> 2/2.0/2" in csv, lines
     assert "38500.0 -> 21000.0" in csv, lines
     assert any(line.startswith("gone") and "only in base" in line for line in lines), lines
+
+
+def test_task_flags_reach_stargate_run(root: Path) -> None:
+    # Fan-out and other modes are switched on by `stargate run` flags; a task that
+    # names one must actually run in that mode, not silently in the linear default.
+    tasks = root / "tasks"
+    _task(tasks, "flagged", "raise SystemExit(0)\n")
+    (tasks / "flagged" / "flags").write_text("--no-commit\n")
+    config = root / "agents.yaml"
+    write_config(config, 'echo "VERDICT: APPROVED"', test_command="true")
+
+    out = root / "out"
+    proc = subprocess.run(
+        [sys.executable, str(ROOT / "eval" / "run_eval.py"), "--config", str(config),
+         "--tasks", str(tasks), "--out", str(out)],
+        text=True, capture_output=True, env={**os.environ, "TMPDIR": str(root)},
+    )
+    result = json.loads((out / "results.json").read_text())["results"][0]
+    assert result["commit"] is None, result
+    assert result["accept_output"] == "the run left no commit to judge", result
+    assert proc.returncode == 1, proc.stdout + proc.stderr

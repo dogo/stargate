@@ -18,6 +18,8 @@ A task is a directory in `tasks/`:
 - `accept.py`: the acceptance test. It is copied in only after the run, at the run's commit,
   so no agent sees it. Exit 0 means accepted. It checks intent, including behavior that must
   not change, and it must fail on the unchanged fixture.
+- `flags` (optional): extra `stargate run` arguments, such as `--fan-out`, for a task
+  that covers another mode. `shop-fanout` is the fan-out task.
 
 Runs happen in a fresh temporary directory outside any checkout, so agents load no
 `CLAUDE.md`/`AGENTS.md` of this repository and cannot reach the acceptance tests.

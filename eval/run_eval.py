@@ -15,6 +15,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import shlex
 import shutil
 import statistics
 import subprocess
@@ -100,7 +101,10 @@ def run_task(
     command = [sys.executable, "-m", "stargate"]
     if config:
         command += ["--config", str(config)]
-    command += ["run", (task / "task.md").read_text().strip()]
+    flags = task / "flags"
+    # Extra `stargate run` arguments, such as --fan-out, for tasks that cover another mode.
+    extra = shlex.split(flags.read_text()) if flags.exists() else []
+    command += ["run", *extra, (task / "task.md").read_text().strip()]
     started = time.monotonic()
     exit_code, log = _run_stargate(command, repo, timeout)
     seconds = round(time.monotonic() - started, 1)
