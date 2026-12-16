@@ -18,6 +18,10 @@ A task is a directory in `tasks/`:
   so no agent sees it. Exit 0 means accepted. It checks intent, including behavior that must
   not change, and it must fail on the unchanged fixture.
 
-Results go to `eval/results/<timestamp>/`: `results.json` holds, per task, the acceptance
-result, the verdict (`status`), exit code, `tokens_used`, review passes and wall time, next to
-each run's repository and `stargate.log`. Exit 0 only when every task is accepted.
+Runs happen in a fresh temporary directory outside any checkout, so agents load no
+`CLAUDE.md`/`AGENTS.md` of this repository and cannot reach the acceptance tests.
+Results go to `eval/results/<timestamp>/`: `results.json`, rewritten after every task,
+holds per task the acceptance result, the verdict (`status`), exit code, `tokens_used`,
+review passes, wall time and the `workspace` holding that run's repository, next to each
+task's `stargate.log`. A task over `--timeout` gets SIGTERM, which makes stargate stop its
+agents. Exit 0 only when every task is accepted.
