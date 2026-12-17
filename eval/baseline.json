@@ -5,141 +5,178 @@
     "csv-roundtrip": {
       "runs": 3,
       "accepted": 3,
-      "median_tokens": 23681,
-      "median_reviews": 2,
-      "median_seconds": 153.8
+      "tokens": {
+        "min": 20940,
+        "median": 21168,
+        "max": 50453
+      },
+      "reviews": {
+        "min": 2,
+        "median": 2,
+        "max": 3
+      },
+      "seconds": {
+        "min": 124.4,
+        "median": 125.6,
+        "max": 273.8
+      }
     },
     "duration-days": {
       "runs": 3,
       "accepted": 3,
-      "median_tokens": 13672,
-      "median_reviews": 2,
-      "median_seconds": 85.5
+      "tokens": {
+        "min": 15333,
+        "median": 15634,
+        "max": 16158
+      },
+      "reviews": {
+        "min": 2,
+        "median": 2,
+        "max": 2
+      },
+      "seconds": {
+        "min": 77.5,
+        "median": 77.8,
+        "max": 82.7
+      }
     },
     "ledger-cents": {
       "runs": 3,
       "accepted": 3,
-      "median_tokens": 15574,
-      "median_reviews": 2,
-      "median_seconds": 99.4
+      "tokens": {
+        "min": 19214,
+        "median": 21633,
+        "max": 34617
+      },
+      "reviews": {
+        "min": 2,
+        "median": 2,
+        "max": 3
+      },
+      "seconds": {
+        "min": 110.1,
+        "median": 118.0,
+        "max": 216.4
+      }
     }
   },
+  "complete": true,
   "results": [
     {
       "task": "csv-roundtrip",
       "exit_code": 0,
-      "seconds": 153.8,
+      "seconds": 273.8,
       "status": "approved",
-      "tokens_used": 23681,
-      "review_passes": 2,
-      "commit": "929e22ab9a86b19ff3c742530a0b6032800031c9",
-      "accepted": true,
-      "accept_output": "ok",
-      "workspace": "/tmp/stargate-eval-lzox2wwd/csv-roundtrip.1",
-      "attempt": 1
-    },
-    {
-      "task": "csv-roundtrip",
-      "exit_code": 0,
-      "seconds": 239.6,
-      "status": "approved",
-      "tokens_used": 53900,
+      "tokens_used": 50453,
       "review_passes": 3,
-      "commit": "6f8ba29122d79d2321470f1f8e592f433af91875",
+      "commit": "6f4fd0480999622c23f18da10d980d091882433e",
       "accepted": true,
       "accept_output": "ok",
-      "workspace": "/tmp/stargate-eval-lzox2wwd/csv-roundtrip.2",
+      "workspace": "/tmp/stargate-eval-oij1186d/csv-roundtrip.1",
+      "attempt": 1
+    },
+    {
+      "task": "csv-roundtrip",
+      "exit_code": 0,
+      "seconds": 124.4,
+      "status": "approved",
+      "tokens_used": 20940,
+      "review_passes": 2,
+      "commit": "75432bdce1d662024e6ba0992da2cea5731e8d3b",
+      "accepted": true,
+      "accept_output": "ok",
+      "workspace": "/tmp/stargate-eval-oij1186d/csv-roundtrip.2",
       "attempt": 2
     },
     {
       "task": "csv-roundtrip",
       "exit_code": 0,
-      "seconds": 122.4,
+      "seconds": 125.6,
       "status": "approved",
-      "tokens_used": 23146,
+      "tokens_used": 21168,
       "review_passes": 2,
-      "commit": "38572493c765f4cdf1768ebb7a39240d3654e537",
+      "commit": "e66aba488f0c29e064a66be067a6901c2c7c8207",
       "accepted": true,
       "accept_output": "ok",
-      "workspace": "/tmp/stargate-eval-lzox2wwd/csv-roundtrip.3",
+      "workspace": "/tmp/stargate-eval-oij1186d/csv-roundtrip.3",
       "attempt": 3
     },
     {
       "task": "duration-days",
       "exit_code": 0,
-      "seconds": 85.5,
+      "seconds": 77.5,
       "status": "approved",
-      "tokens_used": 14075,
+      "tokens_used": 15333,
       "review_passes": 2,
-      "commit": "5cc2dbe1ac4391bfb157eed850428013545bb10f",
+      "commit": "ef6bdbe143e36cd69d79d88ba0de6054a73a7a2b",
       "accepted": true,
       "accept_output": "ok",
-      "workspace": "/tmp/stargate-eval-lzox2wwd/duration-days.1",
+      "workspace": "/tmp/stargate-eval-oij1186d/duration-days.1",
       "attempt": 1
     },
     {
       "task": "duration-days",
       "exit_code": 0,
-      "seconds": 73.4,
+      "seconds": 82.7,
       "status": "approved",
-      "tokens_used": 13494,
+      "tokens_used": 16158,
       "review_passes": 2,
-      "commit": "4d99421fff816a0f27c5493ba3a6fe5b64206b94",
+      "commit": "24e0efe84cd5dc89403526d1fce47a85c87c1208",
       "accepted": true,
       "accept_output": "ok",
-      "workspace": "/tmp/stargate-eval-lzox2wwd/duration-days.2",
+      "workspace": "/tmp/stargate-eval-oij1186d/duration-days.2",
       "attempt": 2
     },
     {
       "task": "duration-days",
       "exit_code": 0,
-      "seconds": 86.1,
+      "seconds": 77.8,
       "status": "approved",
-      "tokens_used": 13672,
+      "tokens_used": 15634,
       "review_passes": 2,
-      "commit": "bd5e5da8c60696d1efaf4eb5d78d9c2ffd778880",
+      "commit": "80162c08ce05823b0183b1beab995bd5b5ec75a6",
       "accepted": true,
       "accept_output": "ok",
-      "workspace": "/tmp/stargate-eval-lzox2wwd/duration-days.3",
+      "workspace": "/tmp/stargate-eval-oij1186d/duration-days.3",
       "attempt": 3
     },
     {
       "task": "ledger-cents",
       "exit_code": 0,
-      "seconds": 90.2,
+      "seconds": 110.1,
       "status": "approved",
-      "tokens_used": 14624,
+      "tokens_used": 21633,
       "review_passes": 2,
-      "commit": "602914dd7986822410defe61e5d590154873d448",
+      "commit": "054e114c404c0a42f922e62eb4ab95e48d8b843c",
       "accepted": true,
       "accept_output": "ok",
-      "workspace": "/tmp/stargate-eval-lzox2wwd/ledger-cents.1",
+      "workspace": "/tmp/stargate-eval-oij1186d/ledger-cents.1",
       "attempt": 1
     },
     {
       "task": "ledger-cents",
       "exit_code": 0,
-      "seconds": 101.7,
+      "seconds": 118.0,
       "status": "approved",
-      "tokens_used": 15574,
+      "tokens_used": 19214,
       "review_passes": 2,
-      "commit": "e59146b420a2ba198294afcf5a51cdab9ea81cd0",
+      "commit": "e7dde4545e5e3e70d722fa70ef37e245f853c1f2",
       "accepted": true,
       "accept_output": "ok",
-      "workspace": "/tmp/stargate-eval-lzox2wwd/ledger-cents.2",
+      "workspace": "/tmp/stargate-eval-oij1186d/ledger-cents.2",
       "attempt": 2
     },
     {
       "task": "ledger-cents",
       "exit_code": 0,
-      "seconds": 99.4,
+      "seconds": 216.4,
       "status": "approved",
-      "tokens_used": 16309,
-      "review_passes": 2,
-      "commit": "37e72dd76cba50e3637a1690914c0fcd0d847e75",
+      "tokens_used": 34617,
+      "review_passes": 3,
+      "commit": "929fd19c118b1c97b54de6c0eff449d732e28a01",
       "accepted": true,
       "accept_output": "ok",
-      "workspace": "/tmp/stargate-eval-lzox2wwd/ledger-cents.3",
+      "workspace": "/tmp/stargate-eval-oij1186d/ledger-cents.3",
       "attempt": 3
     }
   ]
