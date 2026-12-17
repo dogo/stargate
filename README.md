@@ -242,7 +242,9 @@ see [Read the task from a source](#read-the-task-from-a-source).
 | `prompts_dir` | `""` | Directory of custom `<role>.md` prompts, checked before the user and packaged ones. Relative paths resolve against the repo you run in. |
 
 Per-agent keys live on the agent entry, not here: `command`, `probe`,
-`probe_expect`, `usage_pattern`, `env`.
+`probe_expect`, `usage_pattern`, `usage_scale`, `env`. `usage_scale` (a positive number)
+makes `usage_pattern`'s capture a decimal amount multiplied by it, for CLIs that report
+fractional credits; without it, dots and commas group thousands.
 
 ## Exit codes
 

@@ -10,7 +10,7 @@ import yaml
 
 from stargate.doctor import available_agent_clis
 from stargate.wizard import load_vendors
-from tests.harness import doctor, fake_bin, make_repo, write_config
+from tests.harness import doctor, fake_bin, make_repo, run, write_config
 
 
 def test_retired_gemini_cli_is_not_detected_or_offered_by_the_wizard(root: Path) -> None:
@@ -303,3 +303,70 @@ def test_codex_usage_is_read_whole_when_the_locale_groups_thousands_with_dots(
     for pattern in patterns:
         assert parse_usage("tokens used\n11.227\n", pattern) == 11227, pattern
         assert parse_usage("tokens used\n11,227\n", pattern) == 11227, pattern
+
+
+
+# What each vendor's CLI really prints, and what the budget must count. Keyed by
+# (usage_pattern, usage_scale) as configured; a new pattern without samples fails below.
+USAGE_SAMPLES = {
+    (r"tokens used\s+([\d.,]+)", None): [  # codex: locale-grouped thousands
+        ("tokens used\n11.227\n", 11227), ("tokens used\n11,227\n", 11227),
+        ("tokens used\n842\n", 842),
+    ],
+    (r'"total_tokens"\s*:\s*([\d,]+)', None): [  # antigravity: JSON usage block
+        ('{"usage": {"input_tokens": 40000, "total_tokens": 48213}}', 48213),
+        ('"total_tokens":7', 7),
+    ],
+    (r"Credits:\s+([\d.,]+)", 100): [  # kiro: fractional credits, hundredths counted
+        ("Credits: 0.9", 90), ("Credits: 0.09", 9), ("Credits: 1.5", 150),
+        ("Credits: 1.50", 150), ("Credits: 0.21", 21), ("Credits: 1,234.5", 123450),
+    ],
+}
+
+
+def test_every_configured_usage_pattern_reads_its_vendors_real_output(root: Path) -> None:
+    # Each vendor prints usage its own way: Codex groups thousands with dots, Kiro
+    # prints decimal credits. A pattern tested only after its own bug (0.9 and 0.09
+    # both read as 9) is how the next vendor ships miscounting. Every pattern in
+    # every config source must have samples of its CLI's real output.
+    from stargate.config import parse_usage
+
+    repo = Path(__file__).resolve().parents[1]
+    entries = []
+    for source in [repo / "stargate" / "agents.yaml",
+                   *sorted((repo / "examples").glob("*/agents.yaml"))]:
+        entries += [(f"{source.name}:{name}", entry) for name, entry in
+                    yaml.safe_load(source.read_text())["agents"].items()]
+    vendors = yaml.safe_load((repo / "stargate" / "vendors.yaml").read_text())["vendors"]
+    for vendor, block in vendors.items():
+        entries += [(f"vendors.yaml:{vendor}.{name}", entry)
+                    for name, entry in (block.get("agents") or {}).items()]
+
+    used = set()
+    for where, entry in entries:
+        if not entry.get("usage_pattern"):
+            continue
+        key = (entry["usage_pattern"], entry.get("usage_scale"))
+        assert key in USAGE_SAMPLES, f"{where}: add real CLI output for {key} to USAGE_SAMPLES"
+        used.add(key)
+        for text, expected in USAGE_SAMPLES[key]:
+            assert parse_usage(text, *key) == expected, (where, text, parse_usage(text, *key))
+    stale = set(USAGE_SAMPLES) - used
+    assert not stale, f"samples for patterns no config uses: {stale}"
+
+
+def test_an_invalid_usage_scale_is_rejected_before_any_agent_runs(root: Path) -> None:
+    # A scale that only fails when parsing usage would surface after the first paid call.
+    repo = make_repo(root)
+    config = root / "agents.yaml"
+    write_config(config, 'echo "VERDICT: APPROVED"', test_command="true")
+    data = yaml.safe_load(config.read_text())
+    marker = root / "called"
+    for bad in ("100", 0, True):
+        data["agents"]["dev"]["usage_scale"] = bad
+        data["agents"]["noop"]["command"] = ["/bin/sh", "-c", f"touch {marker}"]
+        config.write_text(yaml.safe_dump(data))
+        proc = run(repo, config, "usage scale")
+        assert proc.returncode != 0, (bad, proc.stdout + proc.stderr)
+        assert "agents.dev.usage_scale must be a positive number" in proc.stdout + proc.stderr
+    assert not marker.exists(), "no agent may run with an invalid usage_scale"

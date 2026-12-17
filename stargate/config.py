@@ -99,6 +99,13 @@ def load_config(
         raise StargateError("Config must contain 'agents' and 'workflow'.")
     if "settings" in config and not isinstance(config["settings"], dict):
         raise StargateError("Config 'settings' must be a mapping.")
+    for name, entry in agents.items():
+        scale = entry.get("usage_scale") if isinstance(entry, dict) else None
+        # Checked here, before any agent runs: a bad scale found after a paid call is too late.
+        if scale is not None and (
+            isinstance(scale, bool) or not isinstance(scale, (int, float)) or scale <= 0
+        ):
+            raise StargateError(f"agents.{name}.usage_scale must be a positive number.")
     return config, layers
 
 
@@ -141,7 +148,7 @@ def env_summary(entry: dict[str, Any]) -> str:
     )
 
 
-def parse_usage(transcript: str, pattern: str | None) -> int:
+def parse_usage(transcript: str, pattern: str | None, scale: float | None = None) -> int:
     """Tokens an agent reported spending, via a regex the CONFIG supplies.
 
     The orchestrator cannot see inside an agent — most of a run's tokens are the
@@ -158,8 +165,14 @@ def parse_usage(transcript: str, pattern: str | None) -> int:
     if not matches or not matches[-1].groups():
         return 0
     match = matches[-1]
+    number = match.group(1).replace(",", "").replace("_", "")
     try:
-        return int(match.group(1).replace(",", "").replace(".", "").replace("_", ""))
+        if scale:
+            # A decimal amount (Kiro's "Credits: 0.09"): stripping its dot would read
+            # 0.9 and 0.09 both as 9, and 1.5 and 1.50 as 15 and 150.
+            return round(float(number) * scale)
+        # Otherwise dots group thousands, as in Codex's "tokens used 11.227".
+        return int(number.replace(".", ""))
     except ValueError:
         return 0
 
